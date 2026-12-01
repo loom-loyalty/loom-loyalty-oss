@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { Button } from "../primitives/button.js";
 import {
@@ -11,6 +11,7 @@ import {
   CommandList,
 } from "../primitives/command.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../primitives/popover.js";
+import { useExpressionContext } from "./expression-context.js";
 import { ACTION_CATEGORIES, ACTION_TYPE_NAMES } from "./utils.js";
 
 export interface ActionTypePickerProps {
@@ -20,6 +21,13 @@ export interface ActionTypePickerProps {
 
 export function ActionTypePicker({ onSelect, disabled }: ActionTypePickerProps): ReactNode {
   const [open, setOpen] = useState(false);
+  const { hiddenActionTypes } = useExpressionContext();
+  const categories = useMemo(() => {
+    const hidden = new Set(hiddenActionTypes ?? []);
+    return Object.entries(ACTION_CATEGORIES)
+      .map(([category, types]) => [category, types.filter((type) => !hidden.has(type))] as const)
+      .filter(([, types]) => types.length > 0);
+  }, [hiddenActionTypes]);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -39,7 +47,7 @@ export function ActionTypePicker({ onSelect, disabled }: ActionTypePickerProps):
           <CommandInput placeholder="Search actions..." aria-label="Search actions" />
           <CommandList>
             <CommandEmpty>No actions found.</CommandEmpty>
-            {Object.entries(ACTION_CATEGORIES).map(([category, actionTypes]) => (
+            {categories.map(([category, actionTypes]) => (
               <CommandGroup key={category} heading={category}>
                 {actionTypes.map((type) => (
                   <CommandItem

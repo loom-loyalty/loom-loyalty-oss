@@ -129,6 +129,8 @@ export function ExpressionModal({
   onDraftChange,
   templates,
   renderConditionAside,
+  hiddenActionTypes,
+  issueRecipientGroupTypes,
 }: ExpressionModalProps): ReactNode {
   // The working copy edits the NORMALIZED tree; the migration notice inspects
   // the RAW `rawInitialExpression` (normalize deletes some corrupt fields
@@ -373,6 +375,8 @@ export function ExpressionModal({
                   isResolvingSchema={isResolvingSchema}
                   presentation="sentence"
                   renderConditionAside={renderConditionAside}
+                  hiddenActionTypes={hiddenActionTypes}
+                  issueRecipientGroupTypes={issueRecipientGroupTypes}
                   label=""
                   helperText=""
                 />

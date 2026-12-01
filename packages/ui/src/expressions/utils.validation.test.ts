@@ -312,3 +312,47 @@ describe("notification action registration", () => {
     ).toEqual([]);
   });
 });
+
+describe("next best offer action validation (review f3)", () => {
+  const offer = (code: string) => ({ kind: "COUPON_OFFER", offerCode: code });
+  const nbo = (data: Record<string, unknown>): Expression =>
+    ({ true: { actions: [{ issueNextBestOffer: data }] } }) as unknown as Expression;
+
+  it("blocks Save on a new action with no candidates", () => {
+    const created = createDefaultAction("issueNextBestOffer") as unknown as {
+      issueNextBestOffer: Record<string, unknown>;
+    };
+    expect(errors(nbo(created.issueNextBestOffer))).toEqual([
+      "candidates:Add at least 2 candidates.",
+    ]);
+  });
+
+  it("blocks an out-of-range confidence and a fallback outside the candidates", () => {
+    expect(
+      errors(
+        nbo({
+          candidates: [offer("A"), offer("B")],
+          fallbackOffer: offer("C"),
+          minConfidence: 1.5,
+          synchronous: false,
+        })
+      )
+    ).toEqual([
+      "candidates:The fallback must be one of the candidates.",
+      "candidates:Minimum confidence must be between 0 and 1.",
+    ]);
+  });
+
+  it("passes a valid action", () => {
+    expect(
+      errors(
+        nbo({
+          candidates: [offer("A"), offer("B")],
+          fallbackOffer: offer("B"),
+          minConfidence: 0.4,
+          synchronous: false,
+        })
+      )
+    ).toEqual([]);
+  });
+});

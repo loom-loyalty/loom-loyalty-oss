@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   ACTION_NAMES,
   expressionActionSchema,
+  NEXT_BEST_OFFER_CANDIDATE_KINDS,
   REWARD_ACTION_GROUNDING,
   REWARD_ACTION_NAMES,
   REWARD_CONTEXT_KEYS,
   rewardActionSchema,
+  RULE_ONLY_ACTION_NAMES,
 } from "./actions.js";
 import { conditionExpressionSchema, expressionSchema, type Expression } from "./operators.js";
 import { PRE_OPERATION_NAMES, preOperationSchema } from "./pre-operations.js";
@@ -96,14 +98,45 @@ const VALID_ACTIONS: Record<string, unknown> = {
   },
   issueCustomerExternalOffer: { issueCustomerExternalOffer: { offerCode: "EXT1" } },
   cancelCustomerExternalOffer: { cancelCustomerExternalOffer: { offerCode: "EXT1" } },
+  issueNextBestOffer: {
+    issueNextBestOffer: {
+      candidates: [
+        { kind: "COUPON_OFFER", offerCode: "OFFER1" },
+        { kind: "TARGET", targetCode: "SUMMER" },
+      ],
+      goal: "Bring lapsed members back",
+      model: "clef-flash",
+      minConfidence: 0.4,
+      fallbackOffer: { kind: "COUPON_OFFER", offerCode: "OFFER1" },
+    },
+  },
 };
 
 describe("expressionActionSchema", () => {
-  it("accepts every one of the 18 corrected actions", () => {
+  it("accepts every one of the 19 actions", () => {
     expect(Object.keys(VALID_ACTIONS).sort()).toEqual([...ACTION_NAMES].sort());
     for (const [name, sample] of Object.entries(VALID_ACTIONS)) {
       expect(expressionActionSchema.safeParse(sample).success, name).toBe(true);
     }
+  });
+
+  it("keeps an Issue Program Currency recipient, including a type a newer API adds", () => {
+    const recipient = { type: "MEMBER_GROUP", customerGroupTypeCode: "DEALER", fallback: "SKIP" };
+    const parsed = expressionActionSchema.parse({
+      issueProgramCurrency: {
+        ...VALID_ACTIONS.issueProgramCurrency.issueProgramCurrency,
+        recipient,
+      },
+    }) as { issueProgramCurrency: { recipient?: unknown } };
+    expect(parsed.issueProgramCurrency.recipient).toEqual(recipient);
+    expect(
+      expressionActionSchema.safeParse({
+        issueProgramCurrency: {
+          ...VALID_ACTIONS.issueProgramCurrency.issueProgramCurrency,
+          recipient: { type: "HOUSEHOLD" },
+        },
+      }).success
+    ).toBe(true);
   });
 
   it("rejects a numeric action missing its required amount fields", () => {
@@ -671,5 +704,58 @@ describe("conditionExpressionSchema", () => {
     for (const name of ACTION_NAMES) {
       expect(conditionExpressionSchema.safeParse(VALID_ACTIONS[name]).success, name).toBe(false);
     }
+  });
+});
+
+describe("issueNextBestOffer", () => {
+  const parse = (body: Record<string, unknown>) =>
+    expressionActionSchema.safeParse({ issueNextBestOffer: body });
+
+  it("accepts offer and promotion candidates by id as well as by code", () => {
+    expect(
+      parse({
+        candidates: [
+          { kind: "COUPON_OFFER", couponOfferId: "cofr_1" },
+          { kind: "EXTERNAL_OFFER", externalOfferId: "xofr_1" },
+          { kind: "TARGET", targetId: "etgt_1" },
+        ],
+      }).success
+    ).toBe(true);
+  });
+
+  it("keeps a candidate kind it doesn't know, so a newer API's rule still parses", () => {
+    const result = parse({ candidates: [{ kind: "BUNDLE", bundleCode: "B1" }] });
+    expect(result.success).toBe(true);
+    // Its fields ride along, so saving the rule doesn't drop them (review f32).
+    const action = result.data as { issueNextBestOffer?: { candidates?: unknown[] } } | undefined;
+    expect(action?.issueNextBestOffer?.candidates?.[0]).toEqual({
+      kind: "BUNDLE",
+      bundleCode: "B1",
+    });
+  });
+
+  it("rejects a confidence outside 0 to 1 and an unknown model", () => {
+    expect(parse({ candidates: [], minConfidence: 1.5 }).success).toBe(false);
+    expect(parse({ candidates: [], minConfidence: -0.1 }).success).toBe(false);
+    expect(parse({ candidates: [], minConfidence: 0 }).success).toBe(true);
+    expect(parse({ candidates: [], minConfidence: 1 }).success).toBe(true);
+    expect(parse({ candidates: [], model: "gpt" }).success).toBe(false);
+    expect(parse({ candidates: [], model: "clef" }).success).toBe(true);
+  });
+
+  it("names the three candidate kinds the API takes", () => {
+    expect([...NEXT_BEST_OFFER_CANDIDATE_KINDS]).toEqual([
+      "COUPON_OFFER",
+      "EXTERNAL_OFFER",
+      "TARGET",
+    ]);
+  });
+
+  it("is rule-only: flows never offer it", () => {
+    expect([...RULE_ONLY_ACTION_NAMES]).toEqual(["issueNextBestOffer"]);
+  });
+
+  it("is not a reward the NL generator emits", () => {
+    expect(rewardActionSchema.safeParse(VALID_ACTIONS.issueNextBestOffer).success).toBe(false);
   });
 });
