@@ -55,6 +55,7 @@ export type {
   IssueCustomerCouponAction,
   IssueCustomerExternalOfferAction,
   IssueCustomerTierAction,
+  IssueNextBestOfferAction,
   // Action node types
   IssueProgramCurrencyAction,
   LastEventTimeExpression,
@@ -84,7 +85,11 @@ export type {
 
 import type { Expression, ExpressionAction } from "@loom-loyalty/schema/expressions";
 
-import type { DataModelLike, ExpressionSurfaceMode } from "./expression-context.js";
+import type {
+  DataModelLike,
+  ExpressionSurfaceMode,
+  IssueRecipientGroupType,
+} from "./expression-context.js";
 
 // =============================================================================
 // UI STATE / COMPONENT PROPS (feature-local; not part of the DSL)
@@ -271,6 +276,10 @@ export interface ExpressionModalProps {
    * match count. The caller owns the data fetching.
    */
   renderConditionAside?: (condition: Expression) => ReactNode;
+  /** Action types the "Add action" picker leaves out; existing ones still render. */
+  hiddenActionTypes?: readonly string[];
+  /** Group types an issue action may pay instead of the member (see `ExpressionContextValue`). */
+  issueRecipientGroupTypes?: readonly IssueRecipientGroupType[];
 }
 
 /** A named starter expression offered by `ExpressionModal` on an empty draft. */

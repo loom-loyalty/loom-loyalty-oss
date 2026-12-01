@@ -6,6 +6,10 @@
 
 import { isPlaceholderJsonPath } from "@loom-loyalty/schema/expressions";
 
+import {
+  validateNextBestOffer,
+  type NextBestOfferEditable,
+} from "./actions/next-best-offer-candidates";
 import type { Expression, ExpressionAction } from "./types";
 
 // =============================================================================
@@ -338,9 +342,17 @@ export function validateExpressionTree(expr: Expression, path = "root"): Validat
 
   const actions = getExpressionActions(expr);
   actions?.forEach((action, index) => {
-    if (getActionType(action) !== "sendNotification") return;
+    const actionType = getActionType(action);
     const actionData = getActionData(action);
     const actionPath = `${path}.actions[${index}]`;
+    if (actionType === "issueNextBestOffer") {
+      // The editor shows the same messages inline; here they also block Save.
+      for (const message of validateNextBestOffer(actionData as NextBestOfferEditable)) {
+        errors.push({ path: actionPath, field: "candidates", message, severity: "error" });
+      }
+      return;
+    }
+    if (actionType !== "sendNotification") return;
     requireField(
       errors,
       actionPath,
@@ -423,6 +435,7 @@ export const ACTION_CATEGORIES: Record<string, string[]> = {
   Metadata: ["metadataTagging"],
   Notifications: ["sendNotification"],
   "External Offers": ["issueCustomerExternalOffer", "cancelCustomerExternalOffer"],
+  Personalization: ["issueNextBestOffer"],
 };
 
 export const EXPRESSION_TYPE_NAMES: Record<string, string> = {
@@ -481,6 +494,7 @@ export const ACTION_TYPE_NAMES: Record<string, string> = {
   sendNotification: "Send Notification",
   issueCustomerExternalOffer: "Issue External Offer",
   cancelCustomerExternalOffer: "Cancel External Offer",
+  issueNextBestOffer: "Issue Next Best Offer",
 };
 
 // =============================================================================
@@ -736,6 +750,8 @@ export function createDefaultAction(type: string): ExpressionAction {
       return { issueCustomerExternalOffer: {} };
     case "cancelCustomerExternalOffer":
       return { cancelCustomerExternalOffer: {} };
+    case "issueNextBestOffer":
+      return { issueNextBestOffer: { candidates: [] } };
     default:
       return {
         issueProgramCurrency: {

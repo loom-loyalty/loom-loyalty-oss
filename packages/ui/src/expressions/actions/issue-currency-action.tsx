@@ -13,14 +13,145 @@ import { ProgramField } from "../../forms/program-field/index.js";
 import { useProgramField } from "../../forms/program-field/use-program-field.js";
 import { Input } from "../../primitives/input.js";
 import { Label } from "../../primitives/label.js";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../primitives/select.js";
 import { Switch } from "../../primitives/switch.js";
 import { FieldsetLegend } from "../components/fieldset-legend.js";
+import { useExpressionContext, type IssueRecipientGroupType } from "../expression-context.js";
 import { JsonPathInput } from "../inputs/json-path-input";
 import { PreOperationSelector } from "../inputs/pre-operation-selector";
 import type { ActionComponentProps, IssueProgramCurrencyAction, PreOperation } from "../types";
 import { RoundingFields } from "./rounding-fields.js";
 
 type IssueCurrencyData = IssueProgramCurrencyAction["issueProgramCurrency"];
+type IssueRecipientData = NonNullable<IssueCurrencyData["recipient"]>;
+
+const MEMBER = "MEMBER";
+const MEMBER_GROUP = "MEMBER_GROUP";
+
+/**
+ * "Give points to": the member, or the member's group of one type, with what happens when the
+ * member has no such group. Shown while the caller offers group types (its flag is on), or when
+ * the action already pays a group, so a stored choice is never hidden.
+ */
+function RecipientFields({
+  recipient,
+  groupTypes,
+  onChange,
+  disabled,
+}: {
+  recipient: IssueRecipientData | undefined;
+  groupTypes: readonly IssueRecipientGroupType[] | undefined;
+  onChange: (recipient: IssueRecipientData | undefined) => void;
+  disabled?: boolean;
+}): ReactNode {
+  const payeeId = useId();
+  const typeId = useId();
+  const fallbackId = useId();
+  const paysGroup = recipient?.type === MEMBER_GROUP;
+  const types = groupTypes ?? [];
+  // A stored type the list doesn't hold (or no list at all) still shows as itself.
+  const typeOptions =
+    recipient?.customerGroupTypeCode &&
+    !types.some((t) => t.code === recipient.customerGroupTypeCode)
+      ? [...types, { code: recipient.customerGroupTypeCode, name: recipient.customerGroupTypeCode }]
+      : types;
+
+  return (
+    <fieldset className="border-border bg-card space-y-3 rounded-lg border p-3">
+      <FieldsetLegend>Give points to</FieldsetLegend>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <Label htmlFor={payeeId} className="mb-1.5 block text-xs">
+            Recipient
+          </Label>
+          <Select
+            value={paysGroup ? MEMBER_GROUP : MEMBER}
+            onValueChange={(value) =>
+              onChange(
+                value === MEMBER_GROUP
+                  ? {
+                      type: MEMBER_GROUP,
+                      customerGroupTypeCode: types[0]?.code,
+                      fallback: "SKIP",
+                    }
+                  : // Leaving a group payout says MEMBER outright: the API keeps a stored group recipient
+                    // that an update omits, or refuses the change, so an omitted one can't switch it back.
+                    paysGroup
+                    ? { type: MEMBER }
+                    : recipient
+              )
+            }
+            disabled={disabled || (!paysGroup && types.length === 0)}
+          >
+            <SelectTrigger id={payeeId} className="text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={MEMBER}>The member</SelectItem>
+              <SelectItem value={MEMBER_GROUP}>The member&apos;s group</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {paysGroup && (
+          <div>
+            <Label htmlFor={typeId} className="mb-1.5 block text-xs">
+              Group type
+            </Label>
+            <Select
+              value={recipient?.customerGroupTypeCode ?? ""}
+              onValueChange={(customerGroupTypeCode) =>
+                onChange({ ...recipient, customerGroupTypeCode })
+              }
+              disabled={disabled}
+            >
+              <SelectTrigger id={typeId} className="text-xs">
+                <SelectValue placeholder="Select group type..." />
+              </SelectTrigger>
+              <SelectContent>
+                {typeOptions.map((type) => (
+                  <SelectItem key={type.code} value={type.code}>
+                    {type.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+      </div>
+      {paysGroup && (
+        <div>
+          <Label htmlFor={fallbackId} className="mb-1.5 block text-xs">
+            If the member has no group of this type
+          </Label>
+          <Select
+            value={recipient?.fallback ?? "SKIP"}
+            onValueChange={(fallback) => onChange({ ...recipient, fallback })}
+            disabled={disabled}
+          >
+            <SelectTrigger id={fallbackId} className="text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="SKIP">Give nothing</SelectItem>
+              <SelectItem value="MEMBER">Give the points to the member</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      <p className="text-muted-foreground text-xs">
+        {paysGroup
+          ? "The points go to the group's shared wallet and show who earned them. To split points, add a second action for the member."
+          : "The member the event is for gets the points."}
+      </p>
+    </fieldset>
+  );
+}
 
 export const IssueCurrencyActionComponent = memo(function IssueCurrencyActionComponent({
   value,
@@ -30,6 +161,9 @@ export const IssueCurrencyActionComponent = memo(function IssueCurrencyActionCom
   presentation = "card",
 }: ActionComponentProps<IssueCurrencyData>): ReactNode {
   const { findProgram, programs } = useProgramField();
+  const { issueRecipientGroupTypes } = useExpressionContext();
+  const showRecipient =
+    issueRecipientGroupTypes !== undefined || value.recipient?.type === MEMBER_GROUP;
   const amountId = useId();
   const capId = useId();
   const programId = useId();
@@ -203,6 +337,15 @@ export const IssueCurrencyActionComponent = memo(function IssueCurrencyActionCom
             </div>
           </div>
         </fieldset>
+
+        {showRecipient && (
+          <RecipientFields
+            recipient={value.recipient}
+            groupTypes={issueRecipientGroupTypes}
+            onChange={(recipient) => update({ recipient })}
+            disabled={disabled}
+          />
+        )}
 
         {/* Scheduling */}
         <fieldset className="border-border bg-card space-y-3 rounded-lg border p-3">

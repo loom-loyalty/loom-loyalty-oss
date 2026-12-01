@@ -34,3 +34,27 @@ describe("OfferDetail coupon table", () => {
     expect(screen.queryByText("Rows per page")).not.toBeInTheDocument();
   });
 });
+
+describe("OfferDetail limits (brief: offer-per-member-limit-clear-in-hub)", () => {
+  it("4: a 0 or missing per-member limit reads Unlimited", () => {
+    const { unmount } = render(
+      <OfferDetail offer={{ ...couponOffer, maxOfferRedemptions: 0 } as Offer} coupons={[]} />
+    );
+    expect(screen.getByText("Limit per member").nextSibling?.textContent).toBe("Unlimited");
+    unmount();
+    render(<OfferDetail offer={couponOffer} coupons={[]} />);
+    expect(screen.getByText("Limit per member").nextSibling?.textContent).toBe("Unlimited");
+  });
+
+  it("4: a limit of 1 reads '1 per member'", () => {
+    render(
+      <OfferDetail offer={{ ...couponOffer, maxOfferRedemptions: 1 } as Offer} coupons={[]} />
+    );
+    expect(screen.getByText("1 per member")).toBeInTheDocument();
+  });
+
+  it("9: uses per coupon reads 1 when missing", () => {
+    render(<OfferDetail offer={couponOffer} coupons={[]} />);
+    expect(screen.getByText("Uses per coupon").nextSibling?.textContent).toBe("1");
+  });
+});
