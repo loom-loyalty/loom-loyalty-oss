@@ -1,5 +1,5 @@
 /**
- * DeviceClaimFormSheet — Claim a self-registered TRMNL device to a Location
+ * DeviceClaimFormSheet — Claim a self-registered check-in device (a TRMNL display or a color kiosk) to a Location
  *
  * Uses the FormSheet pattern to claim a device via its confirmation code.
  * Fields: location selector, confirmation code. When onCreateLocation is

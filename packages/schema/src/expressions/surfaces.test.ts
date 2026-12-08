@@ -13,8 +13,8 @@ import {
 } from "./surfaces.js";
 
 describe("expression surface vocabularies", () => {
-  it("enumerates the full 34-operator corrected set", () => {
-    expect(ALL_OPERATORS).toHaveLength(34);
+  it("enumerates the full 35-operator corrected set", () => {
+    expect(ALL_OPERATORS).toHaveLength(35);
     // No duplicates.
     expect(new Set(ALL_OPERATORS).size).toBe(ALL_OPERATORS.length);
   });
@@ -35,15 +35,20 @@ describe("expression surface vocabularies", () => {
 
   it("shares every operator except the surface-only ones", () => {
     expect(CUSTOMER_OPERATORS).toHaveLength(31);
-    expect(EVENT_OPERATORS).toHaveLength(29);
+    expect(EVENT_OPERATORS).toHaveLength(30);
     for (const op of EVENT_OPERATORS) {
       if (EVENT_ONLY_OPERATORS.includes(op)) continue;
       expect(CUSTOMER_OPERATORS).toContain(op);
     }
   });
 
-  it("offers the metadata-hierarchy operators on the event surface only (backend surfaces = EVENT)", () => {
-    expect(EVENT_ONLY_OPERATORS).toEqual(["isMetadataType", "inMetadataGroup", "isChildMetadata"]);
+  it("offers the metadata-hierarchy and consent operators on the event surface only (backend surfaces = EVENT)", () => {
+    expect(EVENT_ONLY_OPERATORS).toEqual([
+      "isMetadataType",
+      "inMetadataGroup",
+      "isChildMetadata",
+      "hasConsent",
+    ]);
     for (const op of EVENT_ONLY_OPERATORS) {
       expect(isOperatorAllowed("event", op)).toBe(true);
       expect(isOperatorAllowed("customer", op)).toBe(false);

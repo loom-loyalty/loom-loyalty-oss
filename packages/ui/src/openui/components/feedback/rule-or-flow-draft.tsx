@@ -36,6 +36,11 @@ export const ruleOrFlowDraftSchema = z.object({
   code: z.string(),
   /** One line on why it's this kind. */
   reason: z.string(),
+  /**
+   * Where the draft came from. A recipe draft always opens a new rule or flow, even when a rule
+   * with its code exists; a chat draft for an existing code edits that rule.
+   */
+  origin: z.enum(["chat", "recipe"]).optional(),
   /** Plain-language lines describing the trigger and steps or actions. */
   summary: z.array(z.string()),
   /** Things the request refers to that don't exist yet; the user fills them in. */
@@ -49,13 +54,28 @@ export const ruleOrFlowDraftSchema = z.object({
       eventExpression: expression.optional(),
       eventActionsExpression: expression.optional(),
       programIds: z.array(z.string()).optional(),
+      /** Runs the rule once per purchased item instead of once per event. */
+      processItemsIndividually: z.boolean().optional(),
+      /** The rule's category, such as REDEMPTION; the sheet's default when left out. */
+      category: z.string().optional(),
+      /** Counters and limits the rule adds 1 to each run (the sheet's Progress & limits). */
+      occurrenceTargets: z
+        .array(
+          z.object({
+            targetId: z.string(),
+            targetType: z.string(),
+            registerTarget: z.boolean().optional(),
+          })
+        )
+        .optional(),
     })
     .optional(),
   flow: z
     .object({
       triggerEventTypeCode: z.string(),
       triggerEventSubTypeIdentifier: z.string().optional(),
-      triggerCondition: expression.optional(),
+      /** An expression, or the flow's wire string when it comes from a saved flow. */
+      triggerCondition: z.union([expression, z.string()]).optional(),
       reEnrollment: z
         .object({
           mode: z.enum(["NEVER", "AFTER_COMPLETION", "AFTER_COOLDOWN"]),
@@ -64,6 +84,8 @@ export const ruleOrFlowDraftSchema = z.object({
         .optional(),
       entryStepKey: z.string().optional(),
       steps: z.array(z.record(z.string(), z.unknown())).optional(),
+      /** Events that end a customer's run through the flow. */
+      exitCriteria: z.array(z.record(z.string(), z.unknown())).optional(),
     })
     .optional(),
 });
