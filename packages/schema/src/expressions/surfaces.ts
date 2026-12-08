@@ -12,14 +12,15 @@
  *  - **Customer surface** (audiences): evaluated over historical customer
  *    state, where the event-window operators are exactly the point. Everything
  *    the event surface can express is also valid here, except the
- *    metadata-hierarchy operators, which need event-engine resolvers.
+ *    metadata-hierarchy operators, which need event-engine resolvers, and
+ *    `hasConsent`, which reads consent the event engine loads.
  *
  * The allowlists are the authority for prompt grounding (surface-scoped
  * generation) and for client-side gating; they are intentionally
  * field-name-independent so they can be frozen ahead of the Zod bodies.
  */
 
-/** Every operator name in the corrected DSL (34 total). */
+/** Every operator name in the corrected DSL (35 total). */
 export const ALL_OPERATORS = [
   // Composite (logical)
   "and",
@@ -58,6 +59,8 @@ export const ALL_OPERATORS = [
   "isMetadataType",
   "inMetadataGroup",
   "isChildMetadata",
+  // Member consent (event-only; api#1836 slice 3b)
+  "hasConsent",
   // Event-window / aggregate (audience-only)
   "eventCount",
   "eventSum",
@@ -82,14 +85,16 @@ export const AUDIENCE_ONLY_OPERATORS: readonly OperatorName[] = [
 ] as const;
 
 /**
- * Event-only operators. They need the metadata resolvers only the event engine
- * supplies, so the backend registers them with `surfaces = EVENT` and does not
+ * Event-only operators. They need the metadata resolvers (or, for `hasConsent`,
+ * the consent loader) only the event engine supplies, so the backend registers them with `surfaces = EVENT` and does not
  * offer them to customer segments.
  */
 export const EVENT_ONLY_OPERATORS: readonly OperatorName[] = [
   "isMetadataType",
   "inMetadataGroup",
   "isChildMetadata",
+  // Consent lives in Postgres; audiences get it from analytics in a later slice (api#1836 slice 5).
+  "hasConsent",
 ] as const;
 
 /** Operators valid on the event surface (event-rule WHEN/WHAT). */

@@ -9,7 +9,6 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
-import { normalizeExpression } from "../../../expressions/migrate.js";
 import type { Expression } from "../../../expressions/types.js";
 import { CodeInput, useCodeInput } from "../../../forms/code-input.js";
 import { WithFieldError } from "../../../forms/field-errors.js";
@@ -104,6 +103,7 @@ export function AudienceFormSheet({
   renderSegmentBuilder,
   schema,
   extendedFields = [],
+  notice,
 }: AudienceFormSheetProps): ReactNode {
   // Derive initial engine from segment data
   const initialEngine = initialData?.type === "CUSTOMER_SEGMENT" ? initialData.engine : undefined;
@@ -132,20 +132,10 @@ export function AudienceFormSheet({
   const isExpressionEngine = (engine?: SegmentEngine) => engine !== "THREADS";
   const [segmentExpression, setSegmentExpression] = useState<Expression | null>(() => {
     if (initialData?.type === "CUSTOMER_SEGMENT" && isExpressionEngine(initialData.engine)) {
-      return initialData.segmentExpression
-        ? normalizeExpression(initialData.segmentExpression)
-        : null;
+      return initialData.segmentExpression ?? null;
     }
     return null;
   });
-
-  // The RAW persisted segment expression (pre-normalize). The builder edits the
-  // normalized copy above; the migration notice must detect on this raw tree,
-  // since normalize deletes some corrupt fields before they can be surfaced.
-  const rawSegmentExpression: Expression | null =
-    initialData?.type === "CUSTOMER_SEGMENT" && isExpressionEngine(initialData.engine)
-      ? (initialData.segmentExpression ?? null)
-      : null;
 
   // Mirrors SegmentExpressionPanel's own isValid (reported via onValidityChange)
   // so the OUTER Save button is blocked whenever the current expression is
@@ -209,9 +199,7 @@ export function AudienceFormSheet({
 
     // Reset expression state
     if (initialData?.type === "CUSTOMER_SEGMENT" && isExpressionEngine(initialData.engine)) {
-      setSegmentExpression(
-        initialData.segmentExpression ? normalizeExpression(initialData.segmentExpression) : null
-      );
+      setSegmentExpression(initialData.segmentExpression ?? null);
     } else {
       setSegmentExpression(null);
     }
@@ -305,6 +293,7 @@ export function AudienceFormSheet({
       fieldErrors={fieldErrors}
     >
       <div className="space-y-6">
+        {notice}
         {/* Type selector */}
         <div className="space-y-2">
           <Label htmlFor="audience-type">
@@ -476,7 +465,6 @@ export function AudienceFormSheet({
                   expression: segmentExpression,
                   onChange: setSegmentExpression,
                   disabled: isSubmitting,
-                  rawExpression: rawSegmentExpression,
                   onValidityChange: setSegmentExpressionValid,
                 })}
               </div>

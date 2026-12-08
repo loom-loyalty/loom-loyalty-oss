@@ -23,6 +23,10 @@ describe("assistantNameFor", () => {
     expect(assistantNameFor("")).toEqual(WEAVE_ASSISTANT_NAME);
   });
 
+  it("never calls the assistant bare 'Weave', in titles or running text", () => {
+    expect(WEAVE_ASSISTANT_NAME).toEqual({ title: "Weave AI", short: "Weave AI" });
+  });
+
   it("is '<Brand> AI' for a white-label brand", () => {
     expect(assistantNameFor("Acme Rewards")).toEqual({
       title: "Acme Rewards AI",

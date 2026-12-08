@@ -4,7 +4,8 @@ Use when reviewing a design, a pull request that changes a config file, or a pla
 
 **Structure**
 
-- [ ] Every tier has a distinct rank; rank 1 is the highest status.
+- [ ] Every tier has a distinct rank; the highest rank is the highest status.
+- [ ] Every tier a customer can reach has an explicit rule or flow action that issues it; no promotion is left implicit.
 - [ ] There is a rule that gives new customers their starting tier.
 - [ ] Every tier above the base has a way in (a target plus a rule, or an explicit grant).
 - [ ] Expiry and pending policy are chosen for each currency, even if the choice is "none".

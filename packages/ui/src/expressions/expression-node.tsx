@@ -25,6 +25,7 @@ import { EventSumExpressionComponent } from "./components/event-sum-expression";
 import { ExistsExpressionComponent } from "./components/exists-expression";
 import { FunnelStageExpressionComponent } from "./components/funnel-stage-expression";
 import { HasBadgeExpressionComponent } from "./components/has-badge-expression";
+import { HasConsentExpressionComponent } from "./components/has-consent-expression";
 import { HasProgramCurrencyExpressionComponent } from "./components/has-program-currency-expression";
 import { LastEventTimeExpressionComponent } from "./components/last-event-time-expression";
 import {
@@ -213,6 +214,17 @@ export const ExpressionNode = memo(function ExpressionNode({
               handleDataChange as Parameters<
                 typeof CollectionContainsExpressionComponent
               >[0]["onChange"]
+            }
+            disabled={disabled}
+            mode={mode}
+          />
+        );
+      case "hasConsent":
+        return (
+          <HasConsentExpressionComponent
+            value={data as Parameters<typeof HasConsentExpressionComponent>[0]["value"]}
+            onChange={
+              handleDataChange as Parameters<typeof HasConsentExpressionComponent>[0]["onChange"]
             }
             disabled={disabled}
             mode={mode}
