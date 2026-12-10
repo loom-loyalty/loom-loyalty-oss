@@ -85,4 +85,23 @@ describe("verifyAccessToken", () => {
       verifyAccessToken(await signAccessToken(adminClient, adminClient.id), adminClient.id)
     ).resolves.toMatchObject({ sub: "user_123", sid: "session_123", iss: ISSUER });
   });
+
+  it("rejects an ES256 token from a P-256 key in the JWKS (RS256 only)", async () => {
+    // Brief move-off-p256-after-nsa-advisory: P-256 is dropped after the NSA's Dec 2026 advisory.
+    const { privateKey, publicKey } = await generateKeyPair("ES256");
+    const jwk = { ...(await exportJWK(publicKey)), kid: "ec_client", alg: "ES256", use: "sig" };
+    vi.stubGlobal("fetch", async () => Response.json({ keys: [jwk] }));
+    const token = await new SignJWT({ sid: "session_123" })
+      .setProtectedHeader({ alg: "ES256", kid: "ec_client" })
+      .setIssuer(ISSUER)
+      .setSubject("user_123")
+      .setAudience("ec_client")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(privateKey);
+
+    await expect(verifyAccessToken(token, "ec_client")).rejects.toMatchObject({
+      code: "ERR_JOSE_ALG_NOT_ALLOWED",
+    });
+  });
 });

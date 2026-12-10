@@ -93,7 +93,6 @@ function createAiStepController() {
 
 interface HarnessProps {
   initialExpression?: Expression | null;
-  rawInitialExpression?: unknown;
   onSaveSpy: (expr: Expression | null) => void;
   aiController: ReturnType<typeof createAiStepController>;
   isResolvingSchema?: boolean;
@@ -109,7 +108,6 @@ interface HarnessProps {
  */
 function Harness({
   initialExpression = null,
-  rawInitialExpression,
   onSaveSpy,
   aiController,
   isResolvingSchema,
@@ -124,7 +122,6 @@ function Harness({
     open,
     onOpenChange: setOpen,
     initialExpression: saved,
-    rawInitialExpression,
     onSave: (expr) => {
       setSaved(expr);
       onSaveSpy(expr);
@@ -610,5 +607,72 @@ describe("ExpressionModal — feed mode without an AI bar", () => {
       greaterThan: { path: "$.row.amount", value: 250, extractValueFromPath: false },
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+// Brief: /mnt/project-files/briefs/remove-legacy-rule-expression-migration.md (S1, S3, S4).
+describe("ExpressionModal — stored expressions open as stored", () => {
+  const storedCurrency: Expression = {
+    hasProgramCurrency: {
+      programCurrencyCode: "PTS",
+      comparisonAmount: 100,
+      revalidateCurrencies: false,
+      // Written by the API itself; the builder must hand it back untouched.
+      path: "$.programCurrencies.PTS",
+    },
+  } as unknown as Expression;
+
+  it("S1: saving an untouched stored condition hands back exactly what was stored", async () => {
+    const user = userEvent.setup();
+    const onSaveSpy = vi.fn();
+    render(
+      <Harness
+        initialExpression={storedCurrency}
+        onSaveSpy={onSaveSpy}
+        aiController={createAiStepController()}
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save condition" }));
+
+    expect(onSaveSpy).toHaveBeenCalledWith(storedCurrency);
+  });
+
+  it("S3: never shows a re-enter-this-rule notice, whatever the stored shape", () => {
+    // A `between` whose bounds were lost: the shape the removed notice used to flag.
+    const legacyShaped = { between: { path: "$.eventData.amount" } } as unknown as Expression;
+    render(
+      <Harness
+        initialExpression={legacyShaped}
+        onSaveSpy={vi.fn()}
+        aiController={createAiStepController()}
+      />
+    );
+
+    expect(screen.queryByText(/re-enter/i)).not.toBeInTheDocument();
+  });
+
+  it("S4: a picked starter template lands in the draft as written", async () => {
+    const user = userEvent.setup();
+    const onSaveSpy = vi.fn();
+    const template = {
+      id: "t",
+      label: "Has 100 points",
+      description: "x",
+      expression: storedCurrency,
+    };
+    render(
+      <Harness
+        initialExpression={null}
+        onSaveSpy={onSaveSpy}
+        aiController={createAiStepController()}
+        extraProps={{ templates: [template] } as unknown as Partial<ExpressionModalProps>}
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: /Has 100 points/ }));
+    await user.click(screen.getByRole("button", { name: "Save condition" }));
+
+    expect(onSaveSpy).toHaveBeenCalledWith(storedCurrency);
   });
 });

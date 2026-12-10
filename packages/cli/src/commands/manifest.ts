@@ -11,7 +11,10 @@
 
 import { createInterface } from "node:readline/promises";
 
+import { isDemoOrganization } from "@loom-loyalty/seed-engine";
+
 import { ApiError, type ApiClient } from "../api/client.js";
+import { PlatformSeedApi } from "../api/seed-api.js";
 import type {
   PackageInstallationResult,
   PackageInstallPlanRecord,
@@ -19,8 +22,9 @@ import type {
   WorkflowRequest,
 } from "../api/types.js";
 import { loadManifest } from "../manifest/load.js";
+import { applyOverlay, loadOverlay } from "../manifest/overlay.js";
 import { DEFAULT_MANIFEST_FILE, type TenantManifest } from "../manifest/schema.js";
-import { createApiClient, defaultDeployment, DEPLOYMENTS } from "../utils/deployment.js";
+import { defaultDeployment, DEPLOYMENTS, getApiUrl, signInClient } from "../utils/deployment.js";
 import { colors } from "../utils/output.js";
 
 export const EXIT_OK = 0;
@@ -40,6 +44,8 @@ export interface ManifestOptions {
   organization?: string;
   /** apply: skip the confirmation */
   yes: boolean;
+  /** plan and apply: a prospect overlay (loom-loyalty-overlay.v1) applied to the manifest first */
+  overlay?: string;
 }
 
 /** Actions that leave a record as it is. */
@@ -109,6 +115,12 @@ export function parseManifestArgs(
         const token = value();
         if (!token) return { error: `${arg} requires a token` };
         options.token = token;
+        break;
+      }
+      case "--overlay": {
+        const overlay = value();
+        if (!overlay) return { error: "--overlay requires a path" };
+        options.overlay = overlay;
         break;
       }
       case "-y":
@@ -394,13 +406,54 @@ export async function runManifestCommand(
     return EXIT_ERROR;
   }
 
+  let manifest = loaded.manifest;
+  if (parsed.overlay) {
+    if (command === "status") {
+      console.error(`${colors.red}--overlay works with plan and apply only${colors.reset}`);
+      return EXIT_ERROR;
+    }
+    try {
+      const overlaid = applyOverlay(manifest, await loadOverlay(parsed.overlay));
+      if (!overlaid.manifest) {
+        console.error(
+          `${colors.red}${parsed.overlay} changes more than names, descriptions, colors and images; nothing was planned:${colors.reset}`
+        );
+        for (const problem of overlaid.problems) console.error(`  - ${problem}`);
+        return EXIT_ERROR;
+      }
+      manifest = overlaid.manifest;
+    } catch (error) {
+      console.error(
+        `${colors.red}${error instanceof Error ? error.message : String(error)}${colors.reset}`
+      );
+      return EXIT_ERROR;
+    }
+  }
+
   try {
-    const client = await createApiClient(parsed.deployment, parsed.token, parsed.organization);
+    const signedIn = await signInClient(parsed.deployment, parsed.token, parsed.organization);
+    if (parsed.overlay) {
+      // An overlay brands a prospect's demo: never any other organization (brief I1).
+      const organization = await new PlatformSeedApi({
+        baseUrl: getApiUrl(parsed.deployment),
+        token: signedIn.token,
+        organizationId: parsed.organization,
+        // Only treadle's own sign-in is made into --org; a token stays in its own tenant.
+        pinned: signedIn.via !== "token",
+      }).organization();
+      if (!isDemoOrganization(organization)) {
+        console.error(
+          `${colors.red}${organization.code} is not a demo organization (tier ${organization.tier}); an overlay applies only to a DEMO-tier organization whose code starts with demo-. Nothing was planned.${colors.reset}`
+        );
+        return EXIT_ERROR;
+      }
+    }
+    const client = signedIn.client;
     switch (command) {
       case "plan":
-        return await executePlan(parsed, loaded.manifest, client);
+        return await executePlan(parsed, manifest, client);
       case "apply":
-        return await executeApply(parsed, loaded.manifest, client, confirmOnTerminal);
+        return await executeApply(parsed, manifest, client, confirmOnTerminal);
       case "status":
         return await executeStatus(loaded.manifest, client);
     }
@@ -436,6 +489,6 @@ ${command === "status" ? "" : "      --env <code>           Organization environ
                              .treadlerc's organization: does the same (see treadle use)
   -t, --token <token>        Skip browser login: a WorkOS session token or an llk_ API key (CI);
                              LOOM_API_TOKEN sets it without putting it on the command line
-${command === "apply" ? "  -y, --yes                  Apply without asking\n" : ""}  -h, --help                 Show this help
+${command === "status" ? "" : "      --overlay <path>       A prospect overlay: swap display names, colors and images only\n"}${command === "apply" ? "  -y, --yes                  Apply without asking\n" : ""}  -h, --help                 Show this help
 `);
 }

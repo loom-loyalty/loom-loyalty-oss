@@ -22,6 +22,7 @@ import {
 import { ExtendedFieldsSection } from "../../extended-fields-section.js";
 import { getCouponColumnsExtended } from "../coupons/coupon-columns.js";
 import type { CouponDetailProps } from "../coupons/types.js";
+import { formatPerMemberLimit, formatUsesPerCoupon } from "./offer-limits.js";
 import { OfferStatusBadge } from "./offer-status-badge.js";
 import { OfferTypeBadge } from "./offer-type-badge.js";
 import type { OfferDetailProps } from "./types.js";
@@ -126,15 +127,10 @@ export function OfferDetail({
           {offer.durationPeriod && (
             <DetailRow label="Duration Period" value={formatDurationPeriod(offer.durationPeriod)} />
           )}
+          <DetailRow label="Uses per coupon" value={formatUsesPerCoupon(offer.maxOfferUses)} />
           <DetailRow
-            label="Max Offer Uses"
-            value={offer.maxOfferUses != null ? String(offer.maxOfferUses) : "Unlimited"}
-          />
-          <DetailRow
-            label="Max Offer Redemptions"
-            value={
-              offer.maxOfferRedemptions != null ? String(offer.maxOfferRedemptions) : "Unlimited"
-            }
+            label="Limit per member"
+            value={formatPerMemberLimit(offer.maxOfferRedemptions)}
           />
           <DetailRow
             label="Set Date/Time Period on Issue"

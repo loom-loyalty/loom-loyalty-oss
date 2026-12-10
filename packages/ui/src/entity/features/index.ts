@@ -224,6 +224,20 @@ export {
 // --- Customers (Customer View) ---
 
 export { CustomerHeader, type CustomerHeaderProps } from "./customers/customer-header.js";
+export {
+  CustomerNextBestOfferPanel,
+  type CustomerNextBestOfferPanelProps,
+  type NextBestOfferDecisionDetailState,
+  type NextBestOfferDecisionListState,
+} from "./customers/customer-next-best-offer-panel.js";
+export {
+  CustomerStatementsPanel,
+  type CustomerStatementsPanelProps,
+  type LatestStatementState,
+  type StatementAccountState,
+  type StatementCurrencyOption,
+  type StatementListState,
+} from "./customers/customer-statements-panel.js";
 export { CustomerDetail, type CustomerDetailProps } from "./customers/customer-view.js";
 export {
   EntityLinkButton,
@@ -237,6 +251,24 @@ export {
   LedgerHistorySheet,
   type LedgerHistorySheetProps,
 } from "./customers/ledger-history-sheet.js";
+export {
+  NextBestOfferOutcome,
+  nextBestOfferOutcomeOf,
+} from "./customers/next-best-offer-outcome.js";
+export {
+  PREFERRED_LANGUAGE_OPTIONS,
+  preferredLanguageLabel,
+  supportedPreferredLanguage,
+  type PreferredLanguageCode,
+} from "./customers/preferred-language.js";
+export {
+  lastTwelveMonthsUtc,
+  statementRangePresets,
+  statementRangeQuery,
+  validateStatementRange,
+  type StatementRange,
+  type StatementRangePreset,
+} from "./customers/statement-range.js";
 export {
   deriveCouponStatus,
   formatCurrencyValue,
@@ -390,12 +422,23 @@ export {
 // --- Event Rules ---
 
 export {
+  getEventRuleLifecycleActions,
+  isEventRuleVersionReplaced,
+  toEventRuleVersionStatus,
+  type EventRuleLifecycleActions,
+  type EventRuleVersionStatus,
+} from "./event-rules/event-rule-actions.js";
+export {
   EventRuleCategoryBadge,
   type EventRuleCategoryBadgeProps,
 } from "./event-rules/event-rule-category-badge.js";
 export { getEventRuleColumnsExtended } from "./event-rules/event-rule-columns.js";
 export { EventRuleDetail, type EventRuleDetailProps } from "./event-rules/event-rule-detail.js";
 export { EventRuleSkeleton } from "./event-rules/event-rule-skeleton.js";
+export {
+  EventRuleVersionHistoryDialog,
+  type EventRuleVersionHistoryDialogProps,
+} from "./event-rules/event-rule-version-history-dialog.js";
 export {
   CATEGORY_INFO,
   CATEGORY_LABELS,
@@ -603,6 +646,12 @@ export * from "./offer-partners/index.js";
 
 export { getOfferColumnsExtended } from "./offers/offer-columns.js";
 export { OfferDetail } from "./offers/offer-detail.js";
+export {
+  OfferMarginCheck,
+  type OfferMarginCheckItem,
+  type OfferMarginCheckProps,
+  type OfferMarginStatus,
+} from "./offers/offer-margin-check.js";
 export { OfferFormSheet } from "./offers/offer-form-sheet.js";
 export { OfferSkeleton } from "./offers/offer-skeleton.js";
 export { OfferStatusBadge, type OfferStatusBadgeProps } from "./offers/offer-status-badge.js";
@@ -666,6 +715,22 @@ export {
   type CreatedLocation,
   type DeviceClaimFormSheetProps,
 } from "./devices/device-claim-form-sheet.js";
+
+// --- Rewards portal ---
+
+export {
+  CheckInScreenPreview,
+  type CheckInPreviewLanguage,
+  type CheckInPreviewOrientation,
+  type CheckInScreenPreviewProps,
+} from "./rewards-portal/check-in-screen-preview.js";
+export {
+  checkInSceneBackground,
+  checkInScreenCopy,
+  checkInScreenFonts,
+  checkInTextColor,
+  type CheckInScreenCopy,
+} from "./rewards-portal/check-in-screen-rules.js";
 
 // --- Customers (Tags) ---
 
@@ -770,4 +835,8 @@ export {
 } from "./customers/record-activity/index.js";
 
 // Patterns (preview): discovered segments, member summaries, lookalikes
+export * from "./fraud/index.js";
 export * from "./patterns/index.js";
+
+// Onboarding quest (Warp Up): panel, sidebar card, chapter helpers
+export * from "./onboarding/index.js";

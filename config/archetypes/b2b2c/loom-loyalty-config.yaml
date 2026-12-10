@@ -1,0 +1,543 @@
+# The B2B2C demo archetype: a business that sells to families directly (a membership) and through
+# partners who refer their own clients (advisors, attorneys, employers). Two programs in one tenant:
+#   - Partner Rewards, a channel sales incentive: points per dollar of attributed sales, tiers on the
+#     number of plans sold (Silver at 5, Gold at 15).
+#   - Member Rewards, for the families: points for joining, finishing a plan, annual reviews and
+#     referrals, tiers on points earned (Prepared at 1,000, Legacy at 3,000).
+# Every tier comes from an explicit rule on target.achieved; nothing is awarded implicitly.
+# A prospect's names, colors and logo go in an overlay kept outside this repository
+# (see overlay.example.yaml); its story of members and live moments is story.yaml.
+#   treadle apply -f config/archetypes/b2b2c/loom-loyalty-config.yaml --overlay <prospect overlay>
+#   treadle seed --story config/archetypes/b2b2c/story.yaml
+schema: loom-loyalty-config.v1
+code: b2b2c-archetype
+name: B2B2C demo archetype
+dataModels:
+  - type:
+      code: partner-sale-event
+      name: partner sale event
+      parentTypeReference: custom-event
+    elements:
+      - inputAttribute: amount
+        outputAttribute: amount
+        name: Amount
+        typeReference: NUMBER
+        array: false
+        required: true
+        sensitive: false
+      - inputAttribute: product
+        outputAttribute: product
+        name: Product
+        typeReference: STRING
+        array: false
+        required: true
+        sensitive: false
+      - inputAttribute: eventDateTime
+        outputAttribute: eventDateTime
+        name: Event Date Time
+        typeReference: DATE_TIME
+        array: false
+        required: false
+        sensitive: false
+  - type:
+      code: activity-event
+      name: activity event
+      parentTypeReference: custom-event
+    elements:
+      - inputAttribute: kind
+        outputAttribute: kind
+        name: Kind
+        typeReference: STRING
+        array: false
+        required: false
+        sensitive: false
+      - inputAttribute: eventDateTime
+        outputAttribute: eventDateTime
+        name: Event Date Time
+        typeReference: DATE_TIME
+        array: false
+        required: false
+        sensitive: false
+metadata:
+  - type: COUNTER_TARGET_TYPE
+    code: POINTS
+    name: Points
+  - type: COUNTER_TARGET_TYPE
+    code: PLANS
+    name: Plans sold
+  - type: CURRENCY_TYPE
+    code: points
+    name: Points
+  - type: CURRENCY_TYPE
+    code: count
+    name: Count
+  - type: PROGRAM_TYPE
+    code: tiered
+    name: Tiered Loyalty Program
+eventTypes:
+  # A partner joins the channel, then sells plans to the clients they refer.
+  - code: partner.registered
+    name: Partner registered
+    dataModel: activity-event
+  - code: plan.sold
+    name: Plan sold through a partner
+    dataModel: partner-sale-event
+  # A family's own journey: join, finish a plan, keep it current.
+  - code: membership.joined
+    name: Membership joined
+    dataModel: activity-event
+  - code: plan.completed
+    name: Plan completed
+    dataModel: activity-event
+  - code: life-event.reported
+    name: Life event reported
+    dataModel: activity-event
+  - code: plan.updated
+    name: Plan updated
+    dataModel: activity-event
+  - code: annual-review.completed
+    name: Annual review completed
+    dataModel: activity-event
+  - code: referral.converted
+    name: Referral converted
+    dataModel: activity-event
+programs:
+  - code: partner-rewards
+    typeCode: tiered
+    name: Partner Rewards
+    programAccountIdInformation:
+      type: GENERATED
+      prefix: PTR
+      part1Algorithm: ALPHABETICAL
+      part1Length: 2
+      part2Algorithm: NUMERIC
+      part2Length: 6
+    createAccountOnCustomerCreation: true
+  - code: member-rewards
+    typeCode: tiered
+    name: Member Rewards
+    programAccountIdInformation:
+      type: GENERATED
+      prefix: MBR
+      part1Algorithm: ALPHABETICAL
+      part1Length: 2
+      part2Algorithm: NUMERIC
+      part2Length: 6
+    createAccountOnCustomerCreation: true
+programCurrencies:
+  - code: partner-points
+    programCodes:
+      - partner-rewards
+    name: Partner Points
+    currencyTypeCode: points
+  - code: plans-sold
+    programCodes:
+      - partner-rewards
+    name: Plans Sold
+    currencyTypeCode: count
+  - code: member-points
+    programCodes:
+      - member-rewards
+    name: Member Points
+    currencyTypeCode: points
+tiers:
+  - code: partner-registered
+    programCodes:
+      - partner-rewards
+    name: Registered Partner
+    rank: 1
+    subscription: false
+  - code: partner-silver
+    programCodes:
+      - partner-rewards
+    name: Silver Partner
+    rank: 2
+    subscription: false
+  - code: partner-gold
+    programCodes:
+      - partner-rewards
+    name: Gold Partner
+    rank: 3
+    subscription: false
+  - code: member
+    programCodes:
+      - member-rewards
+    name: Member
+    rank: 1
+    subscription: false
+  - code: member-prepared
+    programCodes:
+      - member-rewards
+    name: Prepared
+    rank: 2
+    subscription: false
+  - code: member-legacy
+    programCodes:
+      - member-rewards
+    name: Legacy
+    rank: 3
+    subscription: false
+targets:
+  - code: partner-silver-target
+    type: COUNTER
+    programCodes:
+      - partner-rewards
+    name: Silver Partner Target
+    scope: GLOBAL
+    requiresRegistration: false
+    retroAfterRegistration: false
+    reregisterOnAchievement: false
+    counterTargetTypeCode: PLANS
+    targetValue: 5
+    cappingTarget: false
+    carryOverToNextCycle: false
+  - code: partner-gold-target
+    type: COUNTER
+    programCodes:
+      - partner-rewards
+    name: Gold Partner Target
+    scope: GLOBAL
+    requiresRegistration: false
+    retroAfterRegistration: false
+    reregisterOnAchievement: false
+    counterTargetTypeCode: PLANS
+    targetValue: 15
+    cappingTarget: false
+    carryOverToNextCycle: false
+  - code: member-prepared-target
+    type: COUNTER
+    programCodes:
+      - member-rewards
+    name: Prepared Target
+    scope: GLOBAL
+    requiresRegistration: false
+    retroAfterRegistration: false
+    reregisterOnAchievement: false
+    counterTargetTypeCode: POINTS
+    targetValue: 1000
+    cappingTarget: false
+    carryOverToNextCycle: false
+  - code: member-legacy-target
+    type: COUNTER
+    programCodes:
+      - member-rewards
+    name: Legacy Target
+    scope: GLOBAL
+    requiresRegistration: false
+    retroAfterRegistration: false
+    reregisterOnAchievement: false
+    counterTargetTypeCode: POINTS
+    targetValue: 3000
+    cappingTarget: false
+    carryOverToNextCycle: false
+eventRules:
+  - code: partner-registered
+    category: BASE
+    eventTypeCode: partner.registered
+    name: Registered Partner tier on joining the channel
+    programCodes:
+      - partner-rewards
+    eventActionsExpression:
+      "true":
+        actions:
+          - issueCustomerTier:
+              tierCode: partner-registered
+              issueLifetimeTier: true
+              issueTrialTier: false
+              synchronous: false
+              valid: true
+    processItemsIndividually: false
+    traceMode: OFF
+    traceRetentionDays: 60
+  # 10 Partner Points per dollar of an attributed sale, and one plan toward the Silver and Gold targets.
+  - code: partner-sale
+    category: BASE
+    eventTypeCode: plan.sold
+    name: Partner points and plan count per sale
+    programCodes:
+      - partner-rewards
+    currencyTargets:
+      - targetType: COUNTER
+        programCode: partner-rewards
+        programCurrencyCode: plans-sold
+        targetCode: partner-silver-target
+        registerTarget: true
+      - targetType: COUNTER
+        programCode: partner-rewards
+        programCurrencyCode: plans-sold
+        targetCode: partner-gold-target
+        registerTarget: true
+    eventActionsExpression:
+      "true":
+        actions:
+          - issueProgramCurrency:
+              path: $.eventData.amount
+              preOperation:
+                multiply:
+                  operand: 10
+              defaultResult: 0
+              programCode: partner-rewards
+              programCurrencyCode: partner-points
+              registerTargets: false
+              synchronous: false
+              valid: true
+              fixedAmount: false
+              isFixedAmount: false
+          - issueProgramCurrency:
+              defaultResult: 1
+              programCode: partner-rewards
+              programCurrencyCode: plans-sold
+              registerTargets: false
+              synchronous: false
+              valid: true
+              fixedAmount: false
+              isFixedAmount: true
+    processItemsIndividually: false
+    traceMode: OFF
+    traceRetentionDays: 60
+  - code: partner-silver-promotion
+    category: PROMOTION
+    eventTypeCode: target.achieved
+    eventSubTypeIdentifier: partner-silver-target
+    name: Silver Partner on 5 plans sold
+    programCodes:
+      - partner-rewards
+    promotionTargetCode: partner-silver-target
+    eventActionsExpression:
+      "true":
+        actions:
+          - issueCustomerTier:
+              tierCode: partner-silver
+              issueLifetimeTier: false
+              issueTrialTier: false
+              synchronous: false
+              valid: true
+    processItemsIndividually: false
+    traceMode: OFF
+    traceRetentionDays: 60
+  - code: partner-gold-promotion
+    category: PROMOTION
+    eventTypeCode: target.achieved
+    eventSubTypeIdentifier: partner-gold-target
+    name: Gold Partner on 15 plans sold
+    programCodes:
+      - partner-rewards
+    promotionTargetCode: partner-gold-target
+    eventActionsExpression:
+      "true":
+        actions:
+          - issueCustomerTier:
+              tierCode: partner-gold
+              issueLifetimeTier: false
+              issueTrialTier: false
+              synchronous: false
+              valid: true
+    processItemsIndividually: false
+    traceMode: OFF
+    traceRetentionDays: 60
+  - code: member-joined
+    category: BASE
+    eventTypeCode: membership.joined
+    name: Member tier and 100 points on joining
+    programCodes:
+      - member-rewards
+    currencyTargets:
+      - targetType: COUNTER
+        programCode: member-rewards
+        programCurrencyCode: member-points
+        targetCode: member-prepared-target
+        registerTarget: true
+      - targetType: COUNTER
+        programCode: member-rewards
+        programCurrencyCode: member-points
+        targetCode: member-legacy-target
+        registerTarget: true
+    eventActionsExpression:
+      "true":
+        actions:
+          - issueCustomerTier:
+              tierCode: member
+              issueLifetimeTier: true
+              issueTrialTier: false
+              synchronous: false
+              valid: true
+          - issueProgramCurrency:
+              defaultResult: 100
+              programCode: member-rewards
+              programCurrencyCode: member-points
+              registerTargets: false
+              synchronous: false
+              valid: true
+              fixedAmount: false
+              isFixedAmount: true
+    processItemsIndividually: false
+    traceMode: OFF
+    traceRetentionDays: 60
+  - code: member-plan-completed
+    category: BASE
+    eventTypeCode: plan.completed
+    name: 300 points for a completed plan
+    programCodes:
+      - member-rewards
+    currencyTargets:
+      - targetType: COUNTER
+        programCode: member-rewards
+        programCurrencyCode: member-points
+        targetCode: member-prepared-target
+        registerTarget: true
+      - targetType: COUNTER
+        programCode: member-rewards
+        programCurrencyCode: member-points
+        targetCode: member-legacy-target
+        registerTarget: true
+    eventActionsExpression:
+      "true":
+        actions:
+          - issueProgramCurrency:
+              defaultResult: 300
+              programCode: member-rewards
+              programCurrencyCode: member-points
+              registerTargets: false
+              synchronous: false
+              valid: true
+              fixedAmount: false
+              isFixedAmount: true
+    processItemsIndividually: false
+    traceMode: OFF
+    traceRetentionDays: 60
+  - code: member-plan-updated
+    category: BASE
+    eventTypeCode: plan.updated
+    name: 150 points for keeping a plan current
+    programCodes:
+      - member-rewards
+    currencyTargets:
+      - targetType: COUNTER
+        programCode: member-rewards
+        programCurrencyCode: member-points
+        targetCode: member-prepared-target
+        registerTarget: true
+      - targetType: COUNTER
+        programCode: member-rewards
+        programCurrencyCode: member-points
+        targetCode: member-legacy-target
+        registerTarget: true
+    eventActionsExpression:
+      "true":
+        actions:
+          - issueProgramCurrency:
+              defaultResult: 150
+              programCode: member-rewards
+              programCurrencyCode: member-points
+              registerTargets: false
+              synchronous: false
+              valid: true
+              fixedAmount: false
+              isFixedAmount: true
+    processItemsIndividually: false
+    traceMode: OFF
+    traceRetentionDays: 60
+  - code: member-annual-review
+    category: BASE
+    eventTypeCode: annual-review.completed
+    name: 250 points for an annual review
+    programCodes:
+      - member-rewards
+    currencyTargets:
+      - targetType: COUNTER
+        programCode: member-rewards
+        programCurrencyCode: member-points
+        targetCode: member-prepared-target
+        registerTarget: true
+      - targetType: COUNTER
+        programCode: member-rewards
+        programCurrencyCode: member-points
+        targetCode: member-legacy-target
+        registerTarget: true
+    eventActionsExpression:
+      "true":
+        actions:
+          - issueProgramCurrency:
+              defaultResult: 250
+              programCode: member-rewards
+              programCurrencyCode: member-points
+              registerTargets: false
+              synchronous: false
+              valid: true
+              fixedAmount: false
+              isFixedAmount: true
+    processItemsIndividually: false
+    traceMode: OFF
+    traceRetentionDays: 60
+  - code: member-referral
+    category: BASE
+    eventTypeCode: referral.converted
+    name: 1,000 points for a referral that joins
+    programCodes:
+      - member-rewards
+    currencyTargets:
+      - targetType: COUNTER
+        programCode: member-rewards
+        programCurrencyCode: member-points
+        targetCode: member-prepared-target
+        registerTarget: true
+      - targetType: COUNTER
+        programCode: member-rewards
+        programCurrencyCode: member-points
+        targetCode: member-legacy-target
+        registerTarget: true
+    eventActionsExpression:
+      "true":
+        actions:
+          - issueProgramCurrency:
+              defaultResult: 1000
+              programCode: member-rewards
+              programCurrencyCode: member-points
+              registerTargets: false
+              synchronous: false
+              valid: true
+              fixedAmount: false
+              isFixedAmount: true
+    processItemsIndividually: false
+    traceMode: OFF
+    traceRetentionDays: 60
+  - code: member-prepared-promotion
+    category: PROMOTION
+    eventTypeCode: target.achieved
+    eventSubTypeIdentifier: member-prepared-target
+    name: Prepared on 1,000 points
+    programCodes:
+      - member-rewards
+    promotionTargetCode: member-prepared-target
+    eventActionsExpression:
+      "true":
+        actions:
+          - issueCustomerTier:
+              tierCode: member-prepared
+              issueLifetimeTier: false
+              issueTrialTier: false
+              synchronous: false
+              valid: true
+    processItemsIndividually: false
+    traceMode: OFF
+    traceRetentionDays: 60
+  - code: member-legacy-promotion
+    category: PROMOTION
+    eventTypeCode: target.achieved
+    eventSubTypeIdentifier: member-legacy-target
+    name: Legacy on 3,000 points
+    programCodes:
+      - member-rewards
+    promotionTargetCode: member-legacy-target
+    eventActionsExpression:
+      "true":
+        actions:
+          - issueCustomerTier:
+              tierCode: member-legacy
+              issueLifetimeTier: false
+              issueTrialTier: false
+              synchronous: false
+              valid: true
+    processItemsIndividually: false
+    traceMode: OFF
+    traceRetentionDays: 60
