@@ -60,6 +60,14 @@ describe("parseManifestArgs", () => {
     expect(parseManifestArgs([])).toEqual(OPTIONS);
   });
 
+  it("reads --overlay, and refuses it without a path", () => {
+    expect(parseManifestArgs(["--overlay", "acme.overlay.yaml"])).toEqual({
+      ...OPTIONS,
+      overlay: "acme.overlay.yaml",
+    });
+    expect(parseManifestArgs(["--overlay"])).toEqual({ error: "--overlay requires a path" });
+  });
+
   it("reads every option", () => {
     expect(
       parseManifestArgs([

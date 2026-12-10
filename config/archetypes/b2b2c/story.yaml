@@ -1,0 +1,340 @@
+# The B2B2C archetype's story: six partners and six families, about 90 days of history before the
+# day it is first seeded, and two live moments for the meeting. Fictional people only: emails at
+# example.com and 555 phone numbers (the seed format refuses anything else).
+#   Avery Brooks: 14 plans sold, one short of Gold (moment partner-reaches-gold).
+#   Jordan Ellis, Riley Chen: Silver. Sam Patel, Morgan Diaz: Registered. Casey Nguyen: dormant.
+#   Priya Shah: Legacy, referred Nina Park. Leo Grant: Prepared, updated his plan after a new child.
+#   Elena Ruiz: 650 points (moment member-life-event). Marcus Reed: joined, did nothing since.
+#   Tom Baker: joined last week.
+format: loom-loyalty-seed.v1
+story: b2b2c
+personas:
+  - key: avery-brooks
+    firstName: Avery
+    lastName: Brooks
+    email: avery.brooks@example.com
+    phone: "+13125550001"
+  - key: jordan-ellis
+    firstName: Jordan
+    lastName: Ellis
+    email: jordan.ellis@example.com
+    phone: "+13125550002"
+  - key: riley-chen
+    firstName: Riley
+    lastName: Chen
+    email: riley.chen@example.com
+    phone: "+13125550003"
+  - key: sam-patel
+    firstName: Sam
+    lastName: Patel
+    email: sam.patel@example.com
+    phone: "+13125550004"
+  - key: morgan-diaz
+    firstName: Morgan
+    lastName: Diaz
+    email: morgan.diaz@example.com
+    phone: "+13125550005"
+  - key: casey-nguyen
+    firstName: Casey
+    lastName: Nguyen
+    email: casey.nguyen@example.com
+    phone: "+13125550006"
+  - key: priya-shah
+    firstName: Priya
+    lastName: Shah
+    email: priya.shah@example.com
+    phone: "+13125550007"
+  - key: elena-ruiz
+    firstName: Elena
+    lastName: Ruiz
+    email: elena.ruiz@example.com
+    phone: "+13125550008"
+  - key: leo-grant
+    firstName: Leo
+    lastName: Grant
+    email: leo.grant@example.com
+    phone: "+13125550009"
+  - key: nina-park
+    firstName: Nina
+    lastName: Park
+    email: nina.park@example.com
+    phone: "+13125550010"
+  - key: marcus-reed
+    firstName: Marcus
+    lastName: Reed
+    email: marcus.reed@example.com
+    phone: "+13125550011"
+  - key: tom-baker
+    firstName: Tom
+    lastName: Baker
+    email: tom.baker@example.com
+    phone: "+13125550012"
+events:
+  - persona: avery-brooks
+    at: "-89d 14:00"
+    eventTypeCode: partner.registered
+    data: { description: Joined the partner program as an advisor, kind: advisor }
+  - persona: avery-brooks
+    at: "-86d 11:00"
+    eventTypeCode: plan.sold
+    data:
+      { description: Referred client bought a guardianship plan, product: guardianship, amount: 99 }
+  - persona: avery-brooks
+    at: "-80d 15:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: avery-brooks
+    at: "-73d 09:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a trust plan, product: trust, amount: 499 }
+  - persona: avery-brooks
+    at: "-67d 10:00"
+    eventTypeCode: plan.sold
+    data:
+      { description: Referred client bought a guardianship plan, product: guardianship, amount: 99 }
+  - persona: avery-brooks
+    at: "-60d 17:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: avery-brooks
+    at: "-54d 10:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a trust plan, product: trust, amount: 499 }
+  - persona: avery-brooks
+    at: "-47d 14:00"
+    eventTypeCode: plan.sold
+    data:
+      { description: Referred client bought a guardianship plan, product: guardianship, amount: 99 }
+  - persona: avery-brooks
+    at: "-41d 09:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: avery-brooks
+    at: "-34d 17:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a trust plan, product: trust, amount: 499 }
+  - persona: avery-brooks
+    at: "-28d 12:00"
+    eventTypeCode: plan.sold
+    data:
+      { description: Referred client bought a guardianship plan, product: guardianship, amount: 99 }
+  - persona: avery-brooks
+    at: "-21d 09:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: avery-brooks
+    at: "-15d 10:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a trust plan, product: trust, amount: 499 }
+  - persona: avery-brooks
+    at: "-8d 15:00"
+    eventTypeCode: plan.sold
+    data:
+      { description: Referred client bought a guardianship plan, product: guardianship, amount: 99 }
+  - persona: avery-brooks
+    at: "-2d 15:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: casey-nguyen
+    at: "-30d 17:00"
+    eventTypeCode: partner.registered
+    data: { description: Joined the partner program as an advisor, kind: advisor }
+  - persona: elena-ruiz
+    at: "-70d 09:00"
+    eventTypeCode: membership.joined
+    data: { description: Joined the membership }
+  - persona: elena-ruiz
+    at: "-66d 12:00"
+    eventTypeCode: plan.completed
+    data: { description: Signed a will plan, kind: will }
+  - persona: elena-ruiz
+    at: "-38d 16:00"
+    eventTypeCode: annual-review.completed
+    data: { description: Finished the annual plan review }
+  - persona: jordan-ellis
+    at: "-84d 10:00"
+    eventTypeCode: partner.registered
+    data: { description: Joined the partner program as an advisor, kind: advisor }
+  - persona: jordan-ellis
+    at: "-81d 12:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: jordan-ellis
+    at: "-68d 10:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a trust plan, product: trust, amount: 499 }
+  - persona: jordan-ellis
+    at: "-55d 17:00"
+    eventTypeCode: plan.sold
+    data:
+      { description: Referred client bought a guardianship plan, product: guardianship, amount: 99 }
+  - persona: jordan-ellis
+    at: "-41d 15:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: jordan-ellis
+    at: "-28d 09:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a trust plan, product: trust, amount: 499 }
+  - persona: jordan-ellis
+    at: "-15d 10:00"
+    eventTypeCode: plan.sold
+    data:
+      { description: Referred client bought a guardianship plan, product: guardianship, amount: 99 }
+  - persona: jordan-ellis
+    at: "-2d 12:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: leo-grant
+    at: "-76d 17:00"
+    eventTypeCode: membership.joined
+    data: { description: Joined the membership }
+  - persona: leo-grant
+    at: "-73d 15:00"
+    eventTypeCode: plan.completed
+    data: { description: Signed a will plan, kind: will }
+  - persona: leo-grant
+    at: "-36d 14:00"
+    eventTypeCode: annual-review.completed
+    data: { description: Finished the annual plan review }
+  - persona: leo-grant
+    at: "-27d 16:00"
+    eventTypeCode: life-event.reported
+    data: { description: "Reported a life event: new child", kind: new_child }
+  - persona: leo-grant
+    at: "-25d 16:00"
+    eventTypeCode: plan.updated
+    data: { description: "Updated plan: guardianship", kind: guardianship }
+  - persona: leo-grant
+    at: "-12d 14:00"
+    eventTypeCode: referral.converted
+    data: { description: A referred family joined }
+  - persona: marcus-reed
+    at: "-88d 11:00"
+    eventTypeCode: membership.joined
+    data: { description: Joined the membership }
+  - persona: morgan-diaz
+    at: "-40d 10:00"
+    eventTypeCode: partner.registered
+    data: { description: Joined the partner program as an advisor, kind: advisor }
+  - persona: morgan-diaz
+    at: "-30d 13:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: nina-park
+    at: "-21d 13:00"
+    eventTypeCode: membership.joined
+    data: { description: Joined the membership }
+  - persona: nina-park
+    at: "-17d 12:00"
+    eventTypeCode: plan.completed
+    data: { description: Signed a will plan, kind: will }
+  - persona: priya-shah
+    at: "-86d 11:00"
+    eventTypeCode: membership.joined
+    data: { description: Joined the membership }
+  - persona: priya-shah
+    at: "-81d 10:00"
+    eventTypeCode: plan.completed
+    data: { description: Signed a trust plan, kind: trust }
+  - persona: priya-shah
+    at: "-48d 11:00"
+    eventTypeCode: plan.updated
+    data: { description: "Updated plan: beneficiaries", kind: beneficiaries }
+  - persona: priya-shah
+    at: "-62d 12:00"
+    eventTypeCode: plan.updated
+    data: { description: "Updated plan: healthcare directive", kind: healthcare_directive }
+  - persona: priya-shah
+    at: "-31d 14:00"
+    eventTypeCode: annual-review.completed
+    data: { description: Finished the annual plan review }
+  - persona: priya-shah
+    at: "-21d 10:00"
+    eventTypeCode: referral.converted
+    data: { description: A referred family joined }
+  - persona: priya-shah
+    at: "-9d 17:00"
+    eventTypeCode: referral.converted
+    data: { description: A referred family joined }
+  - persona: priya-shah
+    at: "-4d 10:00"
+    eventTypeCode: plan.updated
+    data: { description: "Updated plan: power of attorney", kind: power_of_attorney }
+  - persona: riley-chen
+    at: "-80d 09:00"
+    eventTypeCode: partner.registered
+    data: { description: Joined the partner program as an attorney, kind: attorney }
+  - persona: riley-chen
+    at: "-77d 15:00"
+    eventTypeCode: plan.sold
+    data:
+      { description: Referred client bought a guardianship plan, product: guardianship, amount: 99 }
+  - persona: riley-chen
+    at: "-62d 09:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: riley-chen
+    at: "-47d 12:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a trust plan, product: trust, amount: 499 }
+  - persona: riley-chen
+    at: "-32d 09:00"
+    eventTypeCode: plan.sold
+    data:
+      { description: Referred client bought a guardianship plan, product: guardianship, amount: 99 }
+  - persona: riley-chen
+    at: "-17d 17:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: riley-chen
+    at: "-2d 11:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a trust plan, product: trust, amount: 499 }
+  - persona: sam-patel
+    at: "-60d 13:00"
+    eventTypeCode: partner.registered
+    data: { description: Joined the partner program as an advisor, kind: advisor }
+  - persona: sam-patel
+    at: "-57d 15:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a will plan, product: will, amount: 199 }
+  - persona: sam-patel
+    at: "-29d 11:00"
+    eventTypeCode: plan.sold
+    data: { description: Referred client bought a trust plan, product: trust, amount: 499 }
+  - persona: sam-patel
+    at: "-2d 17:00"
+    eventTypeCode: plan.sold
+    data:
+      { description: Referred client bought a guardianship plan, product: guardianship, amount: 99 }
+  - persona: tom-baker
+    at: "-6d 12:00"
+    eventTypeCode: membership.joined
+    data: { description: Joined the membership }
+moments:
+  - name: partner-reaches-gold
+    description: Avery sells a trust to a referred client, the 15th plan, and moves up to Gold Partner.
+    events:
+      - persona: avery-brooks
+        eventTypeCode: plan.sold
+        data: { description: Referred client bought a trust plan, product: trust, amount: 499 }
+    report:
+      - persona: avery-brooks
+        currencyCode: partner-points
+        unit: points
+        targetCode: partner-gold-target
+  - name: member-life-event
+    description: Elena reports buying her first home and updates her plan the same day.
+    events:
+      - persona: elena-ruiz
+        eventTypeCode: life-event.reported
+        data: { description: "Reported a life event: first home", kind: home_purchase }
+      - persona: elena-ruiz
+        eventTypeCode: plan.updated
+        data: { description: "Updated plan: will", kind: will }
+    report:
+      - persona: elena-ruiz
+        currencyCode: member-points
+        unit: points
+        targetCode: member-prepared-target

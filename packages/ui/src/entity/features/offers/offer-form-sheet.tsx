@@ -26,6 +26,7 @@ import { CodeInput, useCodeInput } from "../../../forms/code-input.js";
 import { CustomerAudienceField } from "../../../forms/customer-audience-field/index.js";
 import { DiscriminatorRadioGroup } from "../../../forms/discriminator-radio-group.js";
 import { DurationPeriodBuilder } from "../../../forms/duration-period-builder.js";
+import type { EntityOption } from "../../../forms/entity-select-box.js";
 import { WithFieldError } from "../../../forms/field-errors.js";
 import { FormSheet } from "../../../forms/form-sheet.js";
 import {
@@ -50,6 +51,12 @@ import {
   toStrictDurationPeriodValue,
   type DurationPeriodValue,
 } from "../../format-duration-period.js";
+import {
+  parsePerMemberLimit,
+  parseUsesPerCoupon,
+  perMemberLimitInput,
+  usesPerCouponInput,
+} from "./offer-limits.js";
 import type { OfferFormSheetProps } from "./types.js";
 
 /** COUPON-only: type-of-discount enum from CreateCouponOffer. */
@@ -142,27 +149,39 @@ export function OfferFormSheet({
   fieldErrors,
   schema,
   extendedFields = [],
+  defaultProgramIds,
+  renderAudienceCreateSheet,
 }: OfferFormSheetProps): ReactNode {
   // Form state - standard fields
   const [name, setName] = useState(initialData?.name ?? "");
   const [type, setType] = useState<string>(initialData?.type ?? "COUPON");
-  const [programIds, setProgramIds] = useState<string[]>(initialData?.programIds ?? []);
+  const [programIds, setProgramIds] = useState<string[]>(
+    initialData?.programIds ?? defaultProgramIds ?? []
+  );
   const [programIdsError, setProgramIdsError] = useState<string | null>(null);
   // initialData.customerAudience is the response-shape nested entity. Pull its
   // id so the field round-trips through edit mode.
   const [customerAudienceId, setCustomerAudienceId] = useState<string>(
     initialData?.customerAudience?.customerAudienceId ?? ""
   );
+  // An audience just created from "+ New", shown on the picker before its list holds it.
+  const [createdAudience, setCreatedAudience] = useState<EntityOption | undefined>();
   const [description, setDescription] = useState<LocalizedString>(
     () => getLocalizedDescription(initialData?.description as Record<string, unknown>) ?? {}
   );
   const [durationPeriod, setDurationPeriod] = useState<DurationPeriodValue | undefined>(
     initialData?.durationPeriod
   );
-  const [maxOfferUses, setMaxOfferUses] = useState<number | undefined>(initialData?.maxOfferUses);
-  const [maxOfferRedemptions, setMaxOfferRedemptions] = useState<number | undefined>(
-    initialData?.maxOfferRedemptions
+  // Limits are kept as the typed text and parsed on submit (see offer-limits.ts).
+  const [maxOfferUses, setMaxOfferUses] = useState(() =>
+    usesPerCouponInput(initialData?.maxOfferUses)
   );
+  const [maxOfferUsesError, setMaxOfferUsesError] = useState<string | null>(null);
+  // A new offer starts at 1 per member (Nate, 11-24); an empty field is unlimited.
+  const [maxOfferRedemptions, setMaxOfferRedemptions] = useState(() =>
+    initialData ? perMemberLimitInput(initialData.maxOfferRedemptions) : "1"
+  );
+  const [maxOfferRedemptionsError, setMaxOfferRedemptionsError] = useState<string | null>(null);
   const [maxDiscountValue, setMaxDiscountValue] = useState<number | undefined>(
     initialData?.maxDiscountValue
   );
@@ -246,15 +265,19 @@ export function OfferFormSheet({
   const resetForm = () => {
     setName(initialData?.name ?? "");
     setType(initialData?.type ?? "COUPON");
-    setProgramIds(initialData?.programIds ?? []);
+    setProgramIds(initialData?.programIds ?? defaultProgramIds ?? []);
     setProgramIdsError(null);
     setCustomerAudienceId(initialData?.customerAudience?.customerAudienceId ?? "");
     setDescription(
       getLocalizedDescription(initialData?.description as Record<string, unknown>) ?? {}
     );
     setDurationPeriod(initialData?.durationPeriod);
-    setMaxOfferUses(initialData?.maxOfferUses);
-    setMaxOfferRedemptions(initialData?.maxOfferRedemptions);
+    setMaxOfferUses(usesPerCouponInput(initialData?.maxOfferUses));
+    setMaxOfferUsesError(null);
+    setMaxOfferRedemptions(
+      initialData ? perMemberLimitInput(initialData.maxOfferRedemptions) : "1"
+    );
+    setMaxOfferRedemptionsError(null);
     setMaxDiscountValue(initialData?.maxDiscountValue);
     setSetDateTimePeriodOnIssue(initialData?.setDateTimePeriodOnIssue ?? false);
     setCouponDiscountType(couponInitial?.couponDiscountType ?? "");
@@ -303,10 +326,19 @@ export function OfferFormSheet({
       }
     }
 
-    await submitOffer();
+    const uses = parseUsesPerCoupon(maxOfferUses);
+    const perMember = parsePerMemberLimit(maxOfferRedemptions);
+    setMaxOfferUsesError("error" in uses ? uses.error : null);
+    setMaxOfferRedemptionsError("error" in perMember ? perMember.error : null);
+    if ("error" in uses || "error" in perMember) return;
+
+    await submitOffer(uses.value, perMember.value);
   };
 
-  const submitOffer = async () => {
+  const submitOffer = async (
+    parsedMaxOfferUses: number | undefined,
+    parsedMaxOfferRedemptions: number
+  ) => {
     // Only include description if it has content
     const hasDescription = Object.values(description).some((v) => v.trim() !== "");
 
@@ -364,8 +396,9 @@ export function OfferFormSheet({
       customerAudienceId: customerAudienceId.trim() ? customerAudienceId : undefined,
       description: hasDescription ? description : undefined,
       durationPeriod: toStrictDurationPeriodValue(durationPeriod),
-      maxOfferUses,
-      maxOfferRedemptions,
+      maxOfferUses: parsedMaxOfferUses,
+      // Always sent: the API saves an omitted value as 1, and 0 is unlimited.
+      maxOfferRedemptions: parsedMaxOfferRedemptions,
       // 0 means no discount cap
       maxDiscountValue: type === "COUPON" ? (maxDiscountValue ?? 0) : undefined,
       setDateTimePeriodOnIssue,
@@ -553,8 +586,27 @@ export function OfferFormSheet({
                 id="offer-customer-audience"
                 value={customerAudienceId}
                 onValueChange={setCustomerAudienceId}
+                createdOption={createdAudience}
                 placeholder="Select a customer audience..."
                 disabled={isSubmitting}
+                renderCreateSheet={
+                  renderAudienceCreateSheet
+                    ? (open, onOpenChange) =>
+                        renderAudienceCreateSheet({
+                          open,
+                          onOpenChange,
+                          onCreated: (createdId, record) => {
+                            setCreatedAudience({
+                              id: createdId,
+                              name: record?.name ?? record?.code ?? createdId,
+                              secondaryText: record?.code,
+                            });
+                            setCustomerAudienceId(createdId);
+                            onOpenChange(false);
+                          },
+                        })
+                    : undefined
+                }
               />
             )}
           </WithFieldError>
@@ -593,56 +645,87 @@ export function OfferFormSheet({
           disabled={isSubmitting}
         />
 
-        {/* Max Offer Uses */}
+        {/* Uses per coupon (maxOfferUses): no unlimited; empty means 1. */}
         <div className="space-y-2">
-          <Label htmlFor="offer-max-uses">Max Offer Uses</Label>
+          <Label htmlFor="offer-max-uses">Uses per coupon</Label>
           <WithFieldError field="maxOfferUses">
             {(fe) => (
               <Input
                 {...fe.inputProps}
                 id="offer-max-uses"
                 data-widget="text-input"
-                type="number"
-                min={0}
-                value={maxOfferUses ?? ""}
+                // Text with a numeric keypad, not type="number": the browser's own number
+                // validation (step, badInput) would block submit before the inline error shows,
+                // and it reports unreadable text as "" (which would read as empty).
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={maxOfferUses}
                 onChange={(e) => {
-                  const val = e.target.value;
-                  setMaxOfferUses(val ? parseInt(val, 10) : undefined);
+                  setMaxOfferUses(e.target.value);
+                  setMaxOfferUsesError(null);
                 }}
-                placeholder="Unlimited"
+                placeholder="1"
                 disabled={isSubmitting}
+                aria-invalid={maxOfferUsesError ? true : fe.inputProps["aria-invalid"]}
+                aria-describedby={
+                  maxOfferUsesError
+                    ? "offer-max-uses-error"
+                    : (fe.inputProps["aria-describedby"] ?? "offer-max-uses-help")
+                }
               />
             )}
           </WithFieldError>
-          <p className="text-muted-foreground text-xs">
-            Maximum number of times this offer can be issued. Leave empty for unlimited.
-          </p>
+          {maxOfferUsesError ? (
+            <p id="offer-max-uses-error" className="text-destructive text-xs" role="alert">
+              {maxOfferUsesError}
+            </p>
+          ) : (
+            <p id="offer-max-uses-help" className="text-muted-foreground text-xs">
+              How many times one issued coupon can be used. Leave empty for 1.
+            </p>
+          )}
         </div>
 
-        {/* Max Offer Redemptions */}
+        {/* Limit per member (maxOfferRedemptions): empty sends 0, which is unlimited. */}
         <div className="space-y-2">
-          <Label htmlFor="offer-max-redemptions">Max Offer Redemptions</Label>
+          <Label htmlFor="offer-max-redemptions">Limit per member</Label>
           <WithFieldError field="maxOfferRedemptions">
             {(fe) => (
               <Input
                 {...fe.inputProps}
                 id="offer-max-redemptions"
                 data-widget="text-input"
-                type="number"
-                min={0}
-                value={maxOfferRedemptions ?? ""}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={maxOfferRedemptions}
                 onChange={(e) => {
-                  const val = e.target.value;
-                  setMaxOfferRedemptions(val ? parseInt(val, 10) : undefined);
+                  setMaxOfferRedemptions(e.target.value);
+                  setMaxOfferRedemptionsError(null);
                 }}
                 placeholder="Unlimited"
                 disabled={isSubmitting}
+                aria-invalid={maxOfferRedemptionsError ? true : fe.inputProps["aria-invalid"]}
+                aria-describedby={
+                  maxOfferRedemptionsError
+                    ? "offer-max-redemptions-error"
+                    : (fe.inputProps["aria-describedby"] ?? "offer-max-redemptions-help")
+                }
               />
             )}
           </WithFieldError>
-          <p className="text-muted-foreground text-xs">
-            Maximum number of times this offer can be redeemed. Leave empty for unlimited.
-          </p>
+          {maxOfferRedemptionsError ? (
+            <p id="offer-max-redemptions-error" className="text-destructive text-xs" role="alert">
+              {maxOfferRedemptionsError}
+            </p>
+          ) : (
+            <p id="offer-max-redemptions-help" className="text-muted-foreground text-xs">
+              How many times one member can get this offer. Once a member reaches it, rules that
+              issue this offer (like a full punch card) give them nothing more. Leave empty for
+              unlimited.
+            </p>
+          )}
         </div>
 
         {/* Max Discount Value (Coupon only). 0 means no discount cap. */}

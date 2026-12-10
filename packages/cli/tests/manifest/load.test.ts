@@ -49,6 +49,33 @@ describe("parseManifest", () => {
     });
   });
 
+  // Brief: treadle-synchronous-event-types.md, spec 6.
+  it("reads an event type's synchronous flag", () => {
+    const result = parseManifest(
+      `${VALID}eventTypes:\n  - code: habit-log\n    dataModel: check-in\n    synchronous: true\n`
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.manifest.eventTypes?.[0]).toEqual({
+      code: "habit-log",
+      dataModel: "check-in",
+      synchronous: true,
+    });
+  });
+
+  it("rejects a synchronous flag that is not a boolean", () => {
+    expect(
+      problems(`${VALID}eventTypes:\n  - code: habit-log\n    synchronous: "true"\n`).length
+    ).toBeGreaterThan(0);
+  });
+
+  it("still rejects an unknown event type key", () => {
+    expect(
+      problems(`${VALID}eventTypes:\n  - code: habit-log\n    sync: true\n`).length
+    ).toBeGreaterThan(0);
+  });
+
   it("reads JSON, which is YAML 1.2", () => {
     const result = parseManifest(
       JSON.stringify({ schema: "loom-loyalty-config.v1", code: "warp-up" })

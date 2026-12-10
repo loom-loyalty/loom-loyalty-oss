@@ -52,13 +52,18 @@ vi.mock("../../../forms/customer-audience-field/index.js", () => ({
     value,
     onValueChange,
     disabled,
+    renderCreateSheet,
+    createdOption,
   }: {
     id?: string;
     value: string;
     onValueChange: (id: string) => void;
     disabled?: boolean;
+    renderCreateSheet?: (open: boolean, onOpenChange: (open: boolean) => void) => unknown;
+    createdOption?: { id: string; name: string };
   }) => (
-    <div data-mock="customer-audience-field">
+    <div data-mock="customer-audience-field" data-created-name={createdOption?.name ?? ""}>
+      {renderCreateSheet ? (renderCreateSheet(true, () => {}) as never) : null}
       <input id={id} type="text" readOnly value={value} />
       <button
         type="button"
@@ -223,19 +228,21 @@ describe("[audit] L1 Direction A — OfferFormSheet base field widgets (current 
     expect(probe?.textContent).toMatch(/Duration Period/i);
   });
 
-  it("renders maxOfferUses as Input[type=number] with data-widget='text-input' (D6 resolved)", () => {
+  it("renders maxOfferUses as a numeric text input with data-widget='text-input'", () => {
     renderSheet();
-    const input = screen.getByLabelText(/Max Offer Uses/i) as HTMLInputElement;
+    const input = screen.getByLabelText(/^Uses per coupon/i) as HTMLInputElement;
     expect(input.id).toBe("offer-max-uses");
-    expect(input.getAttribute("type")).toBe("number");
+    expect(input.getAttribute("type")).toBe("text");
+    expect(input.getAttribute("inputmode")).toBe("numeric");
     expect(input.getAttribute("data-widget")).toBe("text-input");
   });
 
-  it("renders maxOfferRedemptions as Input[type=number] with data-widget='text-input' (D6 resolved)", () => {
+  it("renders maxOfferRedemptions as a numeric text input with data-widget='text-input'", () => {
     renderSheet();
-    const input = screen.getByLabelText(/Max Offer Redemptions/i) as HTMLInputElement;
+    const input = screen.getByLabelText(/^Limit per member/i) as HTMLInputElement;
     expect(input.id).toBe("offer-max-redemptions");
-    expect(input.getAttribute("type")).toBe("number");
+    expect(input.getAttribute("type")).toBe("text");
+    expect(input.getAttribute("inputmode")).toBe("numeric");
     expect(input.getAttribute("data-widget")).toBe("text-input");
   });
 
@@ -780,13 +787,11 @@ describe("[audit] L3 — OfferFormSheet behavior", () => {
     expect((screen.getByLabelText(/Max Discount Value/i) as HTMLInputElement).value).toBe("50");
   });
 
-  // D11 PROOF: the truthy-check at offer-form-sheet.tsx:318 uses the STRING
-  // `val`, not the parsed number. `"0"` is a truthy string, so explicit 0 IS
-  // transmitted as 0. This test pins the correct behavior so a future
-  // regression that changes the check to `parseInt(val, 10) || undefined`
-  // (which WOULD drop 0) surfaces immediately. D11 in TODOS.md was a
-  // false-positive from both reviewers and is closed in this commit.
-  it("transmits maxOfferUses=0 as 0 (truthy string check is correct, D11 disproven)", async () => {
+  // D11, revised by brief offer-per-member-limit-clear-in-hub (11-24): the API
+  // refuses every use when maxOfferUses is 0, so the form now refuses 0 (see
+  // "9: 0 uses per coupon ..."). This pins that an explicit number still
+  // reaches the payload as that number.
+  it("transmits an explicit maxOfferUses as that number", async () => {
     const { onSubmit } = renderSheet();
     fireEvent.change(screen.getByLabelText(/^Name/i, { selector: "input" }), {
       target: { value: "Zero Uses" },
@@ -795,8 +800,8 @@ describe("[audit] L3 — OfferFormSheet behavior", () => {
     fireEvent.change(screen.getByLabelText(/Max Discount Value/i), {
       target: { value: "10" },
     });
-    fireEvent.change(screen.getByLabelText(/Max Offer Uses/i), {
-      target: { value: "0" },
+    fireEvent.change(screen.getByLabelText(/Uses per coupon/i), {
+      target: { value: "2" },
     });
     selectGeneratedCouponSource();
     fireEvent.change(screen.getByLabelText(/Coupon Code Batch Size/i), {
@@ -807,7 +812,7 @@ describe("[audit] L3 — OfferFormSheet behavior", () => {
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     const payload = onSubmit.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(payload.maxOfferUses).toBe(0);
+    expect(payload.maxOfferUses).toBe(2);
   });
 
   // D10 RESOLVED: the `|| undefined` coercion is dropped; explicit `false`
@@ -1086,5 +1091,180 @@ describe("[audit] L3 — OFFER auto-create suggested metadata", () => {
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(metadataFieldMock.hookReturn.createMetadata).not.toHaveBeenCalled();
+  });
+});
+
+describe("Pickers brief: inline create from a rule or flow", () => {
+  it("starts a new offer in the given programs (S14)", () => {
+    renderSheet({ defaultProgramIds: ["prog-rule"] });
+    expect(screen.getByDisplayValue("prog-rule", { exact: true })).toBeTruthy();
+  });
+
+  it("an edit keeps the offer's own programs", () => {
+    renderSheet({
+      mode: "edit",
+      defaultProgramIds: ["prog-rule"],
+      initialData: { offerId: "o1", name: "O", code: "o", programIds: ["prog-own"] } as never,
+    });
+    expect(screen.getByDisplayValue("prog-own")).toBeTruthy();
+    expect(screen.queryByDisplayValue("prog-rule")).toBeNull();
+  });
+
+  it("selects an audience created from the audience picker (S2)", () => {
+    const renderAudienceCreateSheet = vi.fn(
+      ({ onCreated }: { onCreated: (id: string) => void }) => (
+        <button type="button" onClick={() => onCreated("aud-new")}>
+          Create audience
+        </button>
+      )
+    );
+    renderSheet({ renderAudienceCreateSheet });
+    fireEvent.click(screen.getByRole("button", { name: "Create audience" }));
+    expect(screen.getByDisplayValue("aud-new")).toBeTruthy();
+  });
+
+  it("hands the created audience to the picker so it shows even when a search hides it (Codex fe#1960)", () => {
+    const renderAudienceCreateSheet = vi.fn(
+      ({ onCreated }: { onCreated: (id: string, record?: { name?: string }) => void }) => (
+        <button type="button" onClick={() => onCreated("aud-new", { name: "Regulars" })}>
+          Create audience
+        </button>
+      )
+    );
+    renderSheet({ renderAudienceCreateSheet });
+    fireEvent.click(screen.getByRole("button", { name: "Create audience" }));
+    expect(
+      document
+        .querySelector("[data-mock='customer-audience-field']")
+        ?.getAttribute("data-created-name")
+    ).toBe("Regulars");
+  });
+});
+
+// Brief: offer-per-member-limit-clear-in-hub (Nate, 11-24). The API defaults an
+// omitted maxOfferRedemptions to 1 and treats 0 as unlimited, so an empty field
+// must send 0. maxOfferUses has no unlimited: 0 makes a coupon unusable.
+describe("Offer limits: per-member limit and uses per coupon", () => {
+  function fillRequiredCoupon(name = "Free Wash") {
+    fireEvent.change(screen.getByLabelText(/^Name/i, { selector: "input" }), {
+      target: { value: name },
+    });
+    addProgram();
+    fireEvent.change(screen.getByLabelText(/Max Discount Value/i), { target: { value: "10" } });
+    selectGeneratedCouponSource();
+    fireEvent.change(screen.getByLabelText(/Coupon Code Batch Size/i), {
+      target: { value: "500" },
+    });
+  }
+
+  const editOffer = (maxOfferRedemptions?: number, type: "COUPON" | "EXTERNAL" = "COUPON") => ({
+    offerId: "ofr_550e8400e29b41d4a716446655440077",
+    code: "free-wash",
+    name: "Free Wash",
+    type,
+    programIds: ["prog_550e8400e29b41d4a716446655440000"],
+    maxOfferRedemptions,
+    maxDiscountValue: 10,
+  });
+
+  async function submittedPayload(onSubmit: ReturnType<typeof vi.fn>, label: RegExp) {
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    return onSubmit.mock.calls[0]?.[0] as Record<string, unknown>;
+  }
+
+  it("5: labels the field 'Limit per member' and says a member who reaches it gets nothing more", () => {
+    renderSheet();
+    const input = screen.getByLabelText(/^Limit per member/i) as HTMLInputElement;
+    expect(input.id).toBe("offer-max-redemptions");
+    expect(screen.getByText(/How many times one member can get this offer/i).textContent).toMatch(
+      /full punch card/i
+    );
+    expect(screen.getByText(/Leave empty for unlimited/i)).toBeInTheDocument();
+  });
+
+  it("1: a new offer starts at 1 per member (Nate: Start at 1)", () => {
+    renderSheet();
+    expect((screen.getByLabelText(/^Limit per member/i) as HTMLInputElement).value).toBe("1");
+  });
+
+  it("1: clearing the limit on a new offer sends 0 (unlimited), not an omitted field", async () => {
+    const { onSubmit } = renderSheet();
+    fillRequiredCoupon();
+    fireEvent.change(screen.getByLabelText(/^Limit per member/i), { target: { value: "" } });
+    const payload = await submittedPayload(onSubmit, /^Create Offer$/i);
+    expect(payload.maxOfferRedemptions).toBe(0);
+  });
+
+  it("2: clearing a limit of 1 on edit sends 0", async () => {
+    const { onSubmit } = renderSheet({ mode: "edit", initialData: editOffer(1) });
+    const input = screen.getByLabelText(/^Limit per member/i) as HTMLInputElement;
+    expect(input.value).toBe("1");
+    fireEvent.change(input, { target: { value: "" } });
+    const payload = await submittedPayload(onSubmit, /^Save Changes$/i);
+    expect(payload.maxOfferRedemptions).toBe(0);
+  });
+
+  it("3: a limit of 3 sends 3", async () => {
+    const { onSubmit } = renderSheet();
+    fillRequiredCoupon();
+    fireEvent.change(screen.getByLabelText(/^Limit per member/i), { target: { value: "3" } });
+    const payload = await submittedPayload(onSubmit, /^Create Offer$/i);
+    expect(payload.maxOfferRedemptions).toBe(3);
+  });
+
+  it("6: an unlimited (0) offer opens empty and saves unchanged as 0", async () => {
+    const { onSubmit } = renderSheet({ mode: "edit", initialData: editOffer(0) });
+    expect((screen.getByLabelText(/^Limit per member/i) as HTMLInputElement).value).toBe("");
+    const payload = await submittedPayload(onSubmit, /^Save Changes$/i);
+    expect(payload.maxOfferRedemptions).toBe(0);
+  });
+
+  it("8: an external offer behaves the same", async () => {
+    const { onSubmit } = renderSheet({ mode: "edit", initialData: editOffer(2, "EXTERNAL") });
+    fireEvent.change(screen.getByLabelText(/^Limit per member/i), { target: { value: "" } });
+    const payload = await submittedPayload(onSubmit, /^Save Changes$/i);
+    expect(payload.maxOfferRedemptions).toBe(0);
+  });
+
+  it("7: a negative or decimal limit shows a field error and doesn't save", async () => {
+    const { onSubmit } = renderSheet({ mode: "edit", initialData: editOffer(1) });
+    fireEvent.change(screen.getByLabelText(/^Limit per member/i), { target: { value: "-1" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save Changes$/i }));
+    expect(await screen.findByText(/Enter a whole number/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Limit per member/i), { target: { value: "1.5" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save Changes$/i }));
+    await screen.findByText(/Enter a whole number/i);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('7: text that isn\'t a number ("abc", "1e") shows a field error, never saves as unlimited', async () => {
+    const { onSubmit } = renderSheet({ mode: "edit", initialData: editOffer(1) });
+    for (const value of ["abc", "1e"]) {
+      fireEvent.change(screen.getByLabelText(/^Limit per member/i), { target: { value } });
+      fireEvent.click(screen.getByRole("button", { name: /^Save Changes$/i }));
+      expect(await screen.findByText(/Enter a whole number/i)).toBeInTheDocument();
+    }
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("9: 'Uses per coupon' has no Unlimited placeholder; empty leaves the field out (API default 1)", async () => {
+    const { onSubmit } = renderSheet();
+    const uses = screen.getByLabelText(/^Uses per coupon/i) as HTMLInputElement;
+    expect(uses.id).toBe("offer-max-uses");
+    expect(uses.getAttribute("placeholder")).not.toMatch(/unlimited/i);
+    expect(screen.getByText(/Leave empty for 1/i)).toBeInTheDocument();
+    fillRequiredCoupon();
+    const payload = await submittedPayload(onSubmit, /^Create Offer$/i);
+    expect(payload.maxOfferUses).toBeUndefined();
+  });
+
+  it("9: 0 uses per coupon shows a field error and doesn't save", async () => {
+    const { onSubmit } = renderSheet();
+    fillRequiredCoupon();
+    fireEvent.change(screen.getByLabelText(/^Uses per coupon/i), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Create Offer$/i }));
+    expect(await screen.findByText(/1 or more/i)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

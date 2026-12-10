@@ -39,6 +39,7 @@
   },
   "dependencies": {
     "@loom-loyalty/core": "workspace:*",
+    "@loom-loyalty/seed-engine": "workspace:*",
     "open": "catalog:",
     "tsx": "catalog:",
     "yaml": "catalog:",

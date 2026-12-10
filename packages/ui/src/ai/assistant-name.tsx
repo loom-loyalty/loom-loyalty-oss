@@ -6,11 +6,11 @@ import { createContext, useContext } from "react";
 export interface AssistantName {
   /** The title, e.g. "Weave AI". */
   title: string;
-  /** In running text such as "How can Weave help?". */
+  /** In running text such as "How can Weave AI help?". */
   short: string;
 }
 
-export const WEAVE_ASSISTANT_NAME: AssistantName = { title: "Weave AI", short: "Weave" };
+export const WEAVE_ASSISTANT_NAME: AssistantName = { title: "Weave AI", short: "Weave AI" };
 
 /**
  * The assistant's name on a white-label brand's host is "<Brand> AI";

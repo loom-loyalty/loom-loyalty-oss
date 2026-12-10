@@ -4,6 +4,7 @@ import { Building2, Check, ChevronsUpDown, Loader2 } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "../lib/utils";
+import { Badge } from "../primitives/badge";
 import { Button } from "../primitives/button";
 import {
   Command,
@@ -27,6 +28,18 @@ export interface OrgSwitcherOrg {
   code: string;
   /** Number of environments in this org */
   environmentCount?: number;
+  /** A short label shown beside the name, like "Demo" for a prospect demo organization */
+  label?: string;
+}
+
+/** The organization's label as a small pill beside its name. */
+function OrgLabel({ label }: { label?: string }) {
+  if (!label) return null;
+  return (
+    <Badge variant="warning" className="shrink-0 px-2 py-0 text-[11px]">
+      {label}
+    </Badge>
+  );
 }
 
 /**
@@ -89,6 +102,7 @@ export function OrgSwitcher({
         <span className="text-foreground text-sm font-medium">
           {currentOrg?.name ?? "No organization"}
         </span>
+        <OrgLabel label={currentOrg?.label} />
       </div>
     );
   }
@@ -118,6 +132,7 @@ export function OrgSwitcher({
           <span className="text-foreground max-w-[140px] truncate text-sm font-medium">
             {currentOrg?.name ?? "Select organization"}
           </span>
+          <OrgLabel label={currentOrg?.label} />
           <ChevronsUpDown
             className="text-chrome-muted-foreground h-4 w-4 shrink-0"
             aria-hidden="true"
@@ -146,7 +161,10 @@ export function OrgSwitcher({
                     <Building2 className="text-primary h-4 w-4" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-foreground truncate text-sm font-medium">{org.name}</p>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <p className="text-foreground truncate text-sm font-medium">{org.name}</p>
+                      <OrgLabel label={org.label} />
+                    </div>
                     {org.environmentCount != null && (
                       <p className="text-chrome-muted-foreground text-xs">
                         {org.environmentCount}{" "}

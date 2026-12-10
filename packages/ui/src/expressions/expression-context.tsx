@@ -70,6 +70,24 @@ export interface ExpressionContextValue {
    * data fetching; this package only places the node.
    */
   renderConditionAside?: (condition: Expression) => ReactNode;
+  /**
+   * Action types the "Add action" picker leaves out on this surface — for example a
+   * rule-only action in a flow, or an action behind a feature flag that is off. An
+   * action already in the expression still renders and can be removed.
+   */
+  hiddenActionTypes?: readonly string[];
+  /**
+   * Customer group types an issue-points action may pay instead of the member ("Give points
+   * to"). Given (the caller's flag is on), the issue action offers the choice; left out, it
+   * doesn't, though an action that already pays a group still shows who it pays.
+   */
+  issueRecipientGroupTypes?: readonly IssueRecipientGroupType[];
+}
+
+/** A customer group type an issue action can pay, from the CUSTOMER_GROUP_TYPE metadata. */
+export interface IssueRecipientGroupType {
+  code: string;
+  name: string;
 }
 
 const ExpressionContext = createContext<ExpressionContextValue>({});
@@ -85,6 +103,8 @@ export function ExpressionContextProvider({
   mode,
   isResolvingSchema,
   renderConditionAside,
+  hiddenActionTypes,
+  issueRecipientGroupTypes,
   children,
 }: ExpressionContextProviderProps): ReactNode {
   const resolvedCode = dataModelCode ?? eventTypeCode;
@@ -101,6 +121,8 @@ export function ExpressionContextProvider({
       mode: resolvedMode,
       isResolvingSchema,
       renderConditionAside,
+      hiddenActionTypes,
+      issueRecipientGroupTypes,
     }),
     [
       dataModelCode,
@@ -109,6 +131,8 @@ export function ExpressionContextProvider({
       resolvedMode,
       isResolvingSchema,
       renderConditionAside,
+      hiddenActionTypes,
+      issueRecipientGroupTypes,
     ]
   );
   return <ExpressionContext.Provider value={value}>{children}</ExpressionContext.Provider>;

@@ -5,7 +5,7 @@
 | Field              | Notes                                                                                                |
 | ------------------ | ---------------------------------------------------------------------------------------------------- |
 | `code`             | Unique, locked after creation                                                                        |
-| `rank`             | Whole number, at least 1. Lower is higher; 1 is the top tier                                         |
+| `rank`             | Whole number, at least 1. Higher is higher status; the top tier has the highest rank                 |
 | `programCodes`     | A tier can belong to several programs                                                                |
 | `subscription`     | True if the tier is unlocked through a recurring subscription                                        |
 | Duration           | Optional. Period type Sliding, Calendar or Fixed, with a value and unit (days, weeks, months, years) |
@@ -29,11 +29,11 @@ A currency has a name, code, type (such as loyalty points or cash-back), and one
 
 ### Expiry rules
 
-| Type           | Behaviour                                                          |
-| -------------- | ------------------------------------------------------------------ |
-| Fixed date     | All balances expire on one date                                    |
-| Fixed period   | Balances expire after a period counted from the program start date |
-| Rolling period | Each balance expires a set time after it was earned                |
+| Type           | Behaviour                                                    |
+| -------------- | ------------------------------------------------------------ |
+| Fixed date     | All balances expire on one date                              |
+| Fixed period   | Each award expires a set time after it was earned            |
+| Rolling period | The whole balance expires a set time after the last activity |
 
 ### Pending rules
 

@@ -39,12 +39,12 @@ afterEach(() => {
 });
 
 describe("HomePrompt — render", () => {
-  it("is a region named Ask Weave with a Message Weave box, Send and the starters", () => {
+  it("is a region named Ask Weave AI with a Message Weave AI box, Send and the starters", () => {
     const fetchSpy = vi.spyOn(global, "fetch");
     render(<HomePrompt starters={starters} />);
 
-    const region = screen.getByRole("region", { name: "Ask Weave" });
-    expect(within(region).getByRole("textbox", { name: "Message Weave" })).toBeVisible();
+    const region = screen.getByRole("region", { name: "Ask Weave AI" });
+    expect(within(region).getByRole("textbox", { name: "Message Weave AI" })).toBeVisible();
     expect(within(region).getByRole("button", { name: "Send" })).toBeVisible();
     const chips = within(region).getAllByRole("button", { name: /program|can you do/ });
     expect(chips.map((c) => c.textContent)).toEqual(starters.map((s) => s.label));
@@ -59,7 +59,7 @@ describe("HomePrompt — render", () => {
 
   it("gives every control a 44px target", () => {
     render(<HomePrompt starters={starters} />);
-    expect(screen.getByRole("textbox", { name: "Message Weave" }).className).toMatch(/min-h-11/);
+    expect(screen.getByRole("textbox", { name: "Message Weave AI" }).className).toMatch(/min-h-11/);
     for (const button of screen.getAllByRole("button")) {
       expect(button.className).toMatch(/(min-)?h-11/);
     }
@@ -70,7 +70,7 @@ describe("HomePrompt — sending", () => {
   it("Enter hands the text to openWithMessage once and clears the box", async () => {
     const user = userEvent.setup();
     render(<HomePrompt starters={starters} />);
-    const box = screen.getByRole("textbox", { name: "Message Weave" });
+    const box = screen.getByRole("textbox", { name: "Message Weave AI" });
 
     await user.type(box, "How many members joined this week?{Enter}");
 
@@ -82,7 +82,7 @@ describe("HomePrompt — sending", () => {
   it("Send does the same and trims the text", async () => {
     const user = userEvent.setup();
     render(<HomePrompt starters={starters} />);
-    const box = screen.getByRole("textbox", { name: "Message Weave" });
+    const box = screen.getByRole("textbox", { name: "Message Weave AI" });
 
     await user.type(box, "  Find a customer  ");
     await user.click(screen.getByRole("button", { name: "Send" }));
@@ -94,7 +94,7 @@ describe("HomePrompt — sending", () => {
 
   it("a double Enter in one frame sends exactly once", () => {
     render(<HomePrompt starters={starters} />);
-    const box = screen.getByRole("textbox", { name: "Message Weave" });
+    const box = screen.getByRole("textbox", { name: "Message Weave AI" });
 
     fireEvent.change(box, { target: { value: "Show me my program analytics" } });
     fireEvent.keyDown(box, { key: "Enter" });
@@ -106,7 +106,7 @@ describe("HomePrompt — sending", () => {
   it("does nothing for an empty or whitespace box", async () => {
     const user = userEvent.setup();
     render(<HomePrompt starters={starters} />);
-    const box = screen.getByRole("textbox", { name: "Message Weave" });
+    const box = screen.getByRole("textbox", { name: "Message Weave AI" });
 
     await user.click(box);
     await user.keyboard("{Enter}");
@@ -120,7 +120,7 @@ describe("HomePrompt — sending", () => {
   it("Shift+Enter inserts a newline instead of sending", async () => {
     const user = userEvent.setup();
     render(<HomePrompt starters={starters} />);
-    const box = screen.getByRole("textbox", { name: "Message Weave" });
+    const box = screen.getByRole("textbox", { name: "Message Weave AI" });
 
     await user.type(box, "first line{Shift>}{Enter}{/Shift}second line");
 
@@ -141,7 +141,7 @@ describe("HomePrompt — sending", () => {
   it("can send again after the first handoff", async () => {
     const user = userEvent.setup();
     render(<HomePrompt starters={starters} />);
-    const box = screen.getByRole("textbox", { name: "Message Weave" });
+    const box = screen.getByRole("textbox", { name: "Message Weave AI" });
 
     await user.type(box, "one{Enter}");
     await user.type(box, "two{Enter}");

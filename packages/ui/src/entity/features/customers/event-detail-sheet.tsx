@@ -37,6 +37,7 @@ import { Skeleton } from "../../../primitives/skeleton";
 import { EntityDetailFields } from "../../entity-detail";
 import { EntityLinkButton } from "./entity-link-button";
 import { EventStatusBadge } from "./event-status-badge";
+import { NextBestOfferOutcome, nextBestOfferOutcomeOf } from "./next-best-offer-outcome";
 import type {
   CustomerEvent,
   CustomerEventAction,
@@ -700,7 +701,7 @@ function ResolvedValue({
   if (entityNames && typeof value === "string" && value.length > 0) {
     const bucket = ID_FIELD_MAP[fieldKey];
     if (bucket) {
-      const name = entityNames[bucket].get(value);
+      const name = entityNames[bucket]?.get(value);
       if (name) {
         return (
           <span className="text-foreground text-sm break-words">
@@ -1105,7 +1106,8 @@ function ActionCard({
     return { scalarFields: scalars, objectFields: objects };
   }, [action]);
 
-  const hasContent = scalarFields.length > 0 || objectFields.length > 0;
+  const nextBestOffer = nextBestOfferOutcomeOf(action);
+  const hasContent = scalarFields.length > 0 || objectFields.length > 0 || nextBestOffer != null;
 
   return (
     <Card className="overflow-hidden">
@@ -1127,6 +1129,13 @@ function ActionCard({
       {hasContent && (
         <CardContent className="px-4 pt-2 pb-4">
           <Separator className="mb-3" />
+
+          {/* The Next Best Offer winner and outcome, in words; the raw result stays below. */}
+          {nextBestOffer ? (
+            <div className="mb-3">
+              <NextBestOfferOutcome outcome={nextBestOffer} entityNames={entityNames} />
+            </div>
+          ) : null}
 
           {/* Scalar fields — 2-column grid */}
           {scalarFields.length > 0 && (

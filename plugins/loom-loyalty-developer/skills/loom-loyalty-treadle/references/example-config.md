@@ -32,7 +32,7 @@ tiers:
   - code: green
     programCodes: [cafe-rewards]
     name: Green
-    rank: 3
+    rank: 1
     subscription: false
   - code: gold
     programCodes: [cafe-rewards]
@@ -42,7 +42,7 @@ tiers:
   - code: reserve
     programCodes: [cafe-rewards]
     name: Reserve
-    rank: 1
+    rank: 3
     subscription: false
 
 eventRules:
@@ -86,7 +86,7 @@ eventRules:
 
 Notes:
 
-- `rank` 1 is the top tier. Ranks are whole numbers, 1 or higher.
+- A higher `rank` is a higher tier: here Reserve (3) is the top and Green (1) the base. Ranks are whole numbers, 1 or higher.
 - `customer.created` is a built-in event type. `purchase-completed` is declared in `eventTypes` here, so it is a custom one.
 - To restrict a rule to some events, add an `eventExpression`. To multiply earning by tier, see the loom-loyalty-program-design skill: a tier condition needs actions on an `and` node.
 - The first `plan` against an empty organization shows `CREATE` for every record. After `apply`, a second `plan` exits 0.

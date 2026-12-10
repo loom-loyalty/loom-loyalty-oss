@@ -21,7 +21,7 @@ import {
   type ComparisonFamilyType,
 } from "./expression-transition.js";
 import { pathToBreadcrumbs } from "./inputs/json-path-input.js";
-import { ACTION_TYPE_NAMES } from "./utils.js";
+import { ACTION_TYPE_NAMES, consentChannelName, consentPurposeName } from "./utils.js";
 
 export interface ExpressionSummaryProps {
   expression?: Record<string, unknown> | null;
@@ -50,6 +50,11 @@ export interface ExpressionSummaryProps {
    * structural validity is not the same as an actual human review.
    */
   isValid?: boolean;
+}
+
+/** "the member opted in to SMS marketing" for a hasConsent condition. */
+function consentPhrase(channel: unknown, purpose: unknown): string {
+  return `the member opted in to ${consentChannelName(channel)} ${consentPurposeName(purpose)}`;
 }
 
 /** "STORE" / "store_group" -> "Store" / "Store Group"; "?" when unset. */
@@ -162,6 +167,9 @@ function getExpressionSummary(expression?: Record<string, unknown> | null): stri
       return `Target Completed: ${data?.targetId ?? "?"}`;
     case "hasProgramCurrency":
       return `Has Currency: ${data?.programCurrencyCode ?? "?"}${data?.comparisonAmount ? ` (min: ${data.comparisonAmount})` : ""}`;
+
+    case "hasConsent":
+      return `Has Consent: ${consentPhrase(data?.channel, data?.purpose)}`;
 
     // Metadata hierarchy (event-only)
     case "isMetadataType":

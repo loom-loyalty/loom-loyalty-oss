@@ -36,7 +36,7 @@ Write the offer out in plain words. Every field is in [references/offer-fields.m
 - **Value**: percentage off, fixed amount off, buy X get Y, or free shipping, and any maximum discount.
 - **Audience**: who can get it, and how many members that is today.
 - **Dates**: when it starts and ends, with the time zone.
-- **Limits**: how many times one member can use it, and total redemptions across all members.
+- **Limits**: how many times one issued coupon can be used, and how many times one member can get the offer (0 for unlimited, for repeat rewards like a punch card).
 - **Coupon codes**: whether members enter a code, and which codes.
 - **Name and description**: what members will see.
 
