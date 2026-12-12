@@ -119,6 +119,14 @@ describe("validateExpressionTree — per-operator rules", () => {
       expect(errors(expr)).toEqual([]);
     });
 
+    it("flags hasConsent without a channel and accepts one with a channel", () => {
+      const incomplete = validateExpressionTree(createDefaultExpression("hasConsent"));
+      expect(incomplete.map((e) => e.field)).toEqual(["channel"]);
+      expect(
+        validateExpressionTree({ hasConsent: { channel: "EMAIL", purpose: "MARKETING" } })
+      ).toEqual([]);
+    });
+
     it("flags isChildMetadata missing its parent node and accepts a complete one", () => {
       const incomplete = validateExpressionTree(createDefaultExpression("isChildMetadata"));
       const fields = incomplete.map((e) => e.field);
@@ -310,5 +318,87 @@ describe("notification action registration", () => {
         },
       })
     ).toEqual([]);
+  });
+});
+
+describe("next best offer action validation (review f3)", () => {
+  const offer = (code: string) => ({ kind: "COUPON_OFFER", offerCode: code });
+  const nbo = (data: Record<string, unknown>): Expression =>
+    ({ true: { actions: [{ issueNextBestOffer: data }] } }) as unknown as Expression;
+
+  it("blocks Save on a new action with no candidates", () => {
+    const created = createDefaultAction("issueNextBestOffer") as unknown as {
+      issueNextBestOffer: Record<string, unknown>;
+    };
+    expect(errors(nbo(created.issueNextBestOffer))).toEqual([
+      "candidates:Add at least 2 candidates.",
+    ]);
+  });
+
+  it("blocks an out-of-range confidence and a fallback outside the candidates", () => {
+    expect(
+      errors(
+        nbo({
+          candidates: [offer("A"), offer("B")],
+          fallbackOffer: offer("C"),
+          minConfidence: 1.5,
+          synchronous: false,
+        })
+      )
+    ).toEqual([
+      "candidates:The fallback must be one of the candidates.",
+      "candidates:Minimum confidence must be between 0 and 1.",
+    ]);
+  });
+
+  it("passes a valid action", () => {
+    expect(
+      errors(
+        nbo({
+          candidates: [offer("A"), offer("B")],
+          fallbackOffer: offer("B"),
+          minConfidence: 0.4,
+          synchronous: false,
+        })
+      )
+    ).toEqual([]);
+  });
+});
+
+describe("validateExpressionTree — field operand (api#3282)", () => {
+  const withOperand = (operand: Record<string, unknown>): Expression =>
+    ({
+      greaterThan: {
+        path: "$.eventData.basePoints",
+        preOperation: { multiply: operand },
+        value: 100,
+        extractValueFromPath: false,
+      },
+    }) as unknown as Expression;
+
+  it("blocks saving while the field to adjust by is not picked yet", () => {
+    expect(errors(withOperand({ operandPath: "" }))).toContain(
+      "preOperation:The adjustment needs a field selected."
+    );
+  });
+
+  it("blocks a picked field operand on an audience or feed surface, which can't compile one", () => {
+    const picked = withOperand({ operandPath: "$.bonusMultiplier" });
+    const nested = { and: { children: [picked] } } as unknown as Expression;
+    for (const mode of ["customer", "feed"] as const) {
+      const messages = validateExpressionTree(nested, "root", { mode })
+        .filter((e) => e.severity === "error")
+        .map((e) => e.message);
+      expect(messages).toContain("A segment can't adjust by another field. Switch it to a number.");
+    }
+    expect(validateExpressionTree(picked, "root", { mode: "event" })).toEqual([]);
+    expect(
+      validateExpressionTree(withOperand({ operand: 2 }), "root", { mode: "customer" })
+    ).toEqual([]);
+  });
+
+  it("passes once a field is picked, and for a fixed number", () => {
+    expect(errors(withOperand({ operandPath: "$.eventData.bonusMultiplier" }))).toEqual([]);
+    expect(errors(withOperand({ operand: 2 }))).toEqual([]);
   });
 });

@@ -574,3 +574,20 @@ describe("ExpressionNode — card presentation regression (R6a, fix #17)", () =>
     expect(screen.queryByRole("button", { name: /Field:/ })).not.toBeInTheDocument();
   });
 });
+
+describe("ExpressionNode — hasConsent (api#1836 slice 3b)", () => {
+  it("routes a hasConsent leaf to the channel picker and writes the picked channel", async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderNode({ hasConsent: { channel: "EMAIL", purpose: "MARKETING" } });
+
+    const picker = screen.getByRole("combobox", { name: "Channel" });
+    expect(picker).toHaveTextContent("Email");
+    expect(screen.queryByText(/Unknown expression type/)).not.toBeInTheDocument();
+
+    await user.click(picker);
+    await user.click(screen.getByRole("option", { name: "Push" }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      hasConsent: { channel: "PUSH", purpose: "MARKETING" },
+    });
+  });
+});

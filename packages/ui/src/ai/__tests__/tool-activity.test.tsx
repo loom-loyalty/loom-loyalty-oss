@@ -60,7 +60,7 @@ describe("LoomToolActivity", () => {
         awaitingResponse={false}
       />
     );
-    const header = screen.getByRole("button", { name: /weave is working/i });
+    const header = screen.getByRole("button", { name: /weave ai is working/i });
     expect(header).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Working with your program")).toBeInTheDocument();
     expect(screen.getByTestId("loom-tool-activity")).toHaveAttribute("data-state", "working");

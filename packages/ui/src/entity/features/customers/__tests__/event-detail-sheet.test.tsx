@@ -136,6 +136,45 @@ describe("EventDetailSheet — Actions tab", () => {
     expect(screen.getByText("Issue Welcome Points")).toBeInTheDocument();
   });
 
+  it("E6: names the Next Best Offer winner, its kind and outcome on the fired action", async () => {
+    render(
+      <EventDetailSheet
+        event={{
+          ...baseEvent,
+          eventActions: [
+            {
+              rank: 1,
+              eventRuleId: "rule-1",
+              eventRuleName: "Win back lapsed members",
+              actionType: "issueNextBestOffer",
+              executionResult: {
+                nextBestOffer: {
+                  outcome: "issued",
+                  chosenKind: "TARGET",
+                  chosenOfferCode: "SUMMER",
+                  chosenTargetId: "etgt_1",
+                },
+              },
+            },
+          ],
+        }}
+        entityNames={{
+          programs: new Map(),
+          targets: new Map([["etgt_1", "Summer promo"]]),
+          eventRules: new Map(),
+        }}
+        open
+        onOpenChange={vi.fn()}
+      />
+    );
+    const user = await openActionsTab();
+    await user.click(screen.getByRole("button", { name: /Issue Next Best Offer/ }));
+
+    expect(screen.getByText("Summer promo")).toBeInTheDocument();
+    expect(screen.getByText("Promotion")).toBeInTheDocument();
+    expect(screen.getByText("Registered")).toBeInTheDocument();
+  });
+
   it("shows the item count pill only once actions are actually resolved and populated", () => {
     render(
       <EventDetailSheet

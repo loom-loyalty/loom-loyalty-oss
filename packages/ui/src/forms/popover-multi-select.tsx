@@ -17,7 +17,7 @@
 
 import { Check, ChevronsUpDown, Loader2, Plus, X } from "lucide-react";
 import * as React from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { useInfiniteScrollSentinel } from "../hooks/use-infinite-scroll-sentinel";
 import { cn } from "../lib/utils";
@@ -50,6 +50,10 @@ export interface PopoverMultiSelectOption {
   label: string;
   /** Optional description shown in dropdown */
   description?: string;
+  /** Short notes shown inside the option's pill after its label, e.g. "Daily limit 1". */
+  tags?: string[];
+  /** "warning" tints the pill amber, for a pick that changes behavior. */
+  tone?: "default" | "warning";
 }
 
 export interface PopoverMultiSelectProps {
@@ -92,6 +96,9 @@ export interface PopoverMultiSelectProps {
   onCreateNew?: () => void;
   /** Label for the create new button */
   createNewLabel?: string;
+  /** "+ New …" choices listed under the options, each reported by key through onCreateOption. */
+  createOptions?: Array<{ key: string; label: string }>;
+  onCreateOption?: (key: string) => void;
   /** Maximum visible badges in trigger before showing "+N more" */
   maxVisibleBadges?: number;
   /** Audit widget identity for data-widget attr. Defaults to "entity-multi-combobox". */
@@ -128,6 +135,8 @@ export function PopoverMultiSelect({
   id,
   onCreateNew,
   createNewLabel = "Create New",
+  createOptions,
+  onCreateOption,
   maxVisibleBadges = 3,
   widgetType,
   entityType,
@@ -215,15 +224,36 @@ export function PopoverMultiSelect({
     (optionValue: string, e?: React.MouseEvent) => {
       e?.preventDefault();
       e?.stopPropagation();
+      if (disabled) return;
       onChange(value.filter((v) => v !== optionValue));
     },
-    [value, onChange]
+    [value, onChange, disabled]
   );
+
+  // An aria-label replaces the trigger's content as its name, so the picks (and their tags)
+  // are read out through a hidden summary instead.
+  const summaryId = useId();
+  const summary =
+    selectedOptions.length > 0
+      ? `Selected: ${selectedOptions
+          .map((opt) => (opt.tags?.length ? `${opt.label} (${opt.tags.join(", ")})` : opt.label))
+          .join(", ")}`
+      : "";
+  const describedBy =
+    [ariaDescribedBy, summary ? summaryId : undefined].filter(Boolean).join(" ") || undefined;
 
   const handleCreateNew = useCallback(() => {
     setOpen(false);
     onCreateNew?.();
   }, [onCreateNew]);
+
+  const handleCreateOption = useCallback(
+    (key: string) => {
+      setOpen(false);
+      onCreateOption?.(key);
+    },
+    [onCreateOption]
+  );
 
   // Focus management: when popover closes, return focus to trigger
   useEffect(() => {
@@ -250,7 +280,7 @@ export function PopoverMultiSelect({
           aria-expanded={open}
           aria-label={ariaLabel}
           aria-invalid={ariaInvalid}
-          aria-describedby={ariaDescribedBy}
+          aria-describedby={describedBy}
           aria-required={ariaRequired}
           aria-haspopup="listbox"
           {...dataAttrs}
@@ -273,24 +303,40 @@ export function PopoverMultiSelect({
             ) : (
               <>
                 {visibleBadges.map((opt) => (
-                  <Badge key={opt.value} variant="secondary" className="gap-1 pr-1 text-xs">
-                    {opt.label}
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`Remove ${opt.label}`}
-                      className="hover:bg-muted-foreground/20 focus-visible:ring-ring rounded-full p-0.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                      onClick={(e) => handleRemove(opt.value, e)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          handleRemove(opt.value);
-                        }
-                      }}
-                    >
-                      <X className="h-3 w-3" />
-                    </span>
+                  <Badge
+                    key={opt.value}
+                    variant={opt.tone === "warning" ? "warning" : "secondary"}
+                    data-pill=""
+                    data-tone={opt.tone ?? "default"}
+                    className="gap-1 pr-1 text-xs"
+                  >
+                    <span>{opt.label}</span>
+                    {opt.tags?.map((tag) => (
+                      <span key={tag} className="font-semibold">
+                        <span aria-hidden="true" className="font-normal opacity-60">
+                          {" · "}
+                        </span>
+                        {tag}
+                      </span>
+                    ))}
+                    {!disabled && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Remove ${opt.label}`}
+                        className="hover:bg-muted-foreground/20 focus-visible:ring-ring rounded-full p-0.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        onClick={(e) => handleRemove(opt.value, e)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleRemove(opt.value);
+                          }
+                        }}
+                      >
+                        <X className="h-3 w-3" />
+                      </span>
+                    )}
                   </Badge>
                 ))}
                 {overflowCount > 0 && (
@@ -358,6 +404,21 @@ export function PopoverMultiSelect({
                 Loading more...
               </div>
             )}
+            {createOptions && createOptions.length > 0 && (
+              <CommandGroup>
+                {createOptions.map((option) => (
+                  <CommandItem
+                    key={option.key}
+                    value={`create ${option.label}`}
+                    onSelect={() => handleCreateOption(option.key)}
+                    className="text-primary data-[selected=true]:text-primary-foreground"
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    {option.label}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
             {onCreateNew && (
               <CommandGroup>
                 <CommandItem
@@ -372,6 +433,11 @@ export function PopoverMultiSelect({
           </CommandList>
         </Command>
       </PopoverContent>
+      {summary && (
+        <span id={summaryId} className="sr-only">
+          {summary}
+        </span>
+      )}
     </Popover>
   );
 }

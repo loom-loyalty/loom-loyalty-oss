@@ -7,7 +7,6 @@
     "url": "https://www.loomloyalty.com"
   },
   "homepage": "https://docs.loomloyalty.com",
-  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://docs.loomloyalty.com/docs/guide/connect-ai-assistants/",
   "privacyPolicyUrl": "https://www.loomloyalty.com/privacy",
   "termsOfServiceUrl": "https://www.loomloyalty.com/terms",

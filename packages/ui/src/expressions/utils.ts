@@ -6,6 +6,11 @@
 
 import { isPlaceholderJsonPath } from "@loom-loyalty/schema/expressions";
 
+import {
+  validateNextBestOffer,
+  type NextBestOfferEditable,
+} from "./actions/next-best-offer-candidates";
+import { isRootPathMode, type ExpressionSurfaceMode } from "./expression-context";
 import type { Expression, ExpressionAction } from "./types";
 
 // =============================================================================
@@ -135,7 +140,16 @@ function requirePath(
   }
 }
 
-export function validateExpressionTree(expr: Expression, path = "root"): ValidationError[] {
+export interface ValidateExpressionTreeOptions {
+  /** The editor's surface. Only an event rule can adjust a value by another field. */
+  mode?: ExpressionSurfaceMode;
+}
+
+export function validateExpressionTree(
+  expr: Expression,
+  path = "root",
+  options: ValidateExpressionTreeOptions = {}
+): ValidationError[] {
   const errors: ValidationError[] = [];
   const type = getExpressionType(expr);
   const data = getExpressionData(expr);
@@ -157,7 +171,7 @@ export function validateExpressionTree(expr: Expression, path = "root"): Validat
       });
     } else {
       children.forEach((child, idx) => {
-        errors.push(...validateExpressionTree(child, `${path}.children[${idx}]`));
+        errors.push(...validateExpressionTree(child, `${path}.children[${idx}]`, options));
       });
     }
   }
@@ -175,6 +189,31 @@ export function validateExpressionTree(expr: Expression, path = "root"): Validat
         message: "This field path looks incomplete — it should start with $.",
         severity: "error",
       });
+    }
+  }
+
+  // A numeric adjustment by another field (api#3282) needs that field picked;
+  // the editor starts it empty, and the API refuses an empty operandPath.
+  const preOperation = data.preOperation;
+  if (preOperation && typeof preOperation === "object") {
+    const adjustment = Object.values(preOperation as Record<string, unknown>)[0];
+    if (adjustment && typeof adjustment === "object" && "operandPath" in adjustment) {
+      requirePath(
+        errors,
+        path,
+        "preOperation",
+        (adjustment as { operandPath?: unknown }).operandPath,
+        "The adjustment needs a field selected."
+      );
+      const operandPath = (adjustment as { operandPath?: unknown }).operandPath;
+      if (isRootPathMode(options.mode) && typeof operandPath === "string" && operandPath) {
+        errors.push({
+          path,
+          field: "preOperation",
+          message: "A segment can't adjust by another field. Switch it to a number.",
+          severity: "error",
+        });
+      }
     }
   }
 
@@ -231,6 +270,15 @@ export function validateExpressionTree(expr: Expression, path = "root"): Validat
 
   if (type === "hasBadge") {
     requireField(errors, path, "badgeId", data.badgeId, "This condition needs a badge selected.");
+  }
+  if (type === "hasConsent") {
+    requireField(
+      errors,
+      path,
+      "channel",
+      data.channel,
+      "This condition needs a consent channel selected."
+    );
   }
   if (type === "currentTier") {
     requireField(errors, path, "tierCode", data.tierCode, "This condition needs a tier selected.");
@@ -338,9 +386,17 @@ export function validateExpressionTree(expr: Expression, path = "root"): Validat
 
   const actions = getExpressionActions(expr);
   actions?.forEach((action, index) => {
-    if (getActionType(action) !== "sendNotification") return;
+    const actionType = getActionType(action);
     const actionData = getActionData(action);
     const actionPath = `${path}.actions[${index}]`;
+    if (actionType === "issueNextBestOffer") {
+      // The editor shows the same messages inline; here they also block Save.
+      for (const message of validateNextBestOffer(actionData as NextBestOfferEditable)) {
+        errors.push({ path: actionPath, field: "candidates", message, severity: "error" });
+      }
+      return;
+    }
+    if (actionType !== "sendNotification") return;
     requireField(
       errors,
       actionPath,
@@ -374,6 +430,26 @@ export function validateExpressionTree(expr: Expression, path = "root"): Validat
 // CATEGORIES & DISPLAY NAMES
 // =============================================================================
 
+/**
+ * How a consent channel reads in a sentence ("email", "SMS", "push"). A channel this Hub doesn't know reads as stored,
+ * so a rule saved by a newer client still says what it checks.
+ */
+export function consentChannelName(channel: unknown, capitalized = false): string {
+  const code = typeof channel === "string" ? channel.trim() : "";
+  if (code === "") return "?";
+  const known: Record<string, string> = { EMAIL: "email", SMS: "SMS", PUSH: "push" };
+  const name = known[code.toUpperCase()] ?? code;
+  return capitalized && name === name.toLowerCase()
+    ? name.charAt(0).toUpperCase() + name.slice(1)
+    : name;
+}
+
+/** How a consent purpose reads in a sentence ("marketing"); omitted means MARKETING, as the API defaults it. */
+export function consentPurposeName(purpose: unknown): string {
+  const code = typeof purpose === "string" && purpose.trim() !== "" ? purpose.trim() : "MARKETING";
+  return code.toLowerCase();
+}
+
 export const EXPRESSION_CATEGORIES: Record<string, string[]> = {
   Logical: ["and", "or", "not"],
   Comparison: [
@@ -389,6 +465,8 @@ export const EXPRESSION_CATEGORIES: Record<string, string[]> = {
   Collection: ["in", "notIn", "containsAny", "containsAll"],
   Structural: ["exists", "notExists", "true"],
   Loyalty: ["hasBadge", "currentTier", "targetCompleted", "hasProgramCurrency"],
+  // Event-only (api#1836 slice 3b): ExpressionTypeSelector gates it out of the customer vocabulary.
+  Consent: ["hasConsent"],
   // Event-only: the backend offers these on the event surface only, so
   // ExpressionTypeSelector gates them out of the customer vocabulary.
   Metadata: ["isMetadataType", "inMetadataGroup", "isChildMetadata"],
@@ -423,6 +501,7 @@ export const ACTION_CATEGORIES: Record<string, string[]> = {
   Metadata: ["metadataTagging"],
   Notifications: ["sendNotification"],
   "External Offers": ["issueCustomerExternalOffer", "cancelCustomerExternalOffer"],
+  Personalization: ["issueNextBestOffer"],
 };
 
 export const EXPRESSION_TYPE_NAMES: Record<string, string> = {
@@ -452,6 +531,7 @@ export const EXPRESSION_TYPE_NAMES: Record<string, string> = {
   currentTier: "Current Tier",
   targetCompleted: "Target Completed",
   hasProgramCurrency: "Has Program Currency",
+  hasConsent: "Has Consent",
   isMetadataType: "Is Metadata",
   inMetadataGroup: "In Metadata Group",
   isChildMetadata: "Is Under Metadata",
@@ -481,6 +561,7 @@ export const ACTION_TYPE_NAMES: Record<string, string> = {
   sendNotification: "Send Notification",
   issueCustomerExternalOffer: "Issue External Offer",
   cancelCustomerExternalOffer: "Cancel External Offer",
+  issueNextBestOffer: "Issue Next Best Offer",
 };
 
 // =============================================================================
@@ -647,6 +728,8 @@ export function createDefaultExpression(type: string, rootPath = "$.eventData.")
       return {
         hasProgramCurrency: { programCurrencyCode: "" },
       };
+    case "hasConsent":
+      return { hasConsent: { channel: "", purpose: "MARKETING" } };
     case "isMetadataType":
       return { isMetadataType: { path: rootPath, metadataTypeCode: "", metadataCode: "" } };
     case "inMetadataGroup":
@@ -736,6 +819,8 @@ export function createDefaultAction(type: string): ExpressionAction {
       return { issueCustomerExternalOffer: {} };
     case "cancelCustomerExternalOffer":
       return { cancelCustomerExternalOffer: {} };
+    case "issueNextBestOffer":
+      return { issueNextBestOffer: { candidates: [] } };
     default:
       return {
         issueProgramCurrency: {

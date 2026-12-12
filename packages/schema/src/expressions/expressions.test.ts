@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   ACTION_NAMES,
   expressionActionSchema,
+  NEXT_BEST_OFFER_CANDIDATE_KINDS,
   REWARD_ACTION_GROUNDING,
   REWARD_ACTION_NAMES,
   REWARD_CONTEXT_KEYS,
   rewardActionSchema,
+  RULE_ONLY_ACTION_NAMES,
 } from "./actions.js";
 import { conditionExpressionSchema, expressionSchema, type Expression } from "./operators.js";
 import { PRE_OPERATION_NAMES, preOperationSchema } from "./pre-operations.js";
@@ -54,6 +56,43 @@ describe("preOperationSchema", () => {
   });
 });
 
+// api#3282: a numeric pre-operation reads its right operand from a constant
+// (operand) or from another field (operandPath), never both.
+describe("numeric pre-operation operandPath (api#3282)", () => {
+  const NUMERIC = ["add", "subtract", "multiply", "divide", "modulo"] as const;
+
+  it("accepts operandPath on every numeric pre-operation", () => {
+    for (const name of NUMERIC) {
+      const sample = { [name]: { operandPath: "$.eventData.bonusMultiplier" } };
+      expect(preOperationSchema.safeParse(sample).success, name).toBe(true);
+    }
+  });
+
+  it("keeps operandPath on parse, so a draft carries it to the engine", () => {
+    const parsed = preOperationSchema.parse({
+      multiply: { operandPath: "$.eventData.bonusMultiplier" },
+    });
+    expect(parsed).toEqual({ multiply: { operandPath: "$.eventData.bonusMultiplier" } });
+  });
+
+  it("refuses operand and operandPath together, as the engine does at save", () => {
+    for (const name of NUMERIC) {
+      const both = { [name]: { operand: 2, operandPath: "$.eventData.bonusMultiplier" } };
+      expect(preOperationSchema.safeParse(both).success, name).toBe(false);
+    }
+  });
+
+  it("refuses a numeric pre-operation with neither", () => {
+    expect(preOperationSchema.safeParse({ multiply: {} }).success).toBe(false);
+  });
+
+  it("refuses an operandPath that isn't a JsonPath", () => {
+    expect(
+      preOperationSchema.safeParse({ multiply: { operandPath: "bonusMultiplier" } }).success
+    ).toBe(false);
+  });
+});
+
 // -----------------------------------------------------------------------------
 // Actions
 // -----------------------------------------------------------------------------
@@ -96,14 +135,45 @@ const VALID_ACTIONS: Record<string, unknown> = {
   },
   issueCustomerExternalOffer: { issueCustomerExternalOffer: { offerCode: "EXT1" } },
   cancelCustomerExternalOffer: { cancelCustomerExternalOffer: { offerCode: "EXT1" } },
+  issueNextBestOffer: {
+    issueNextBestOffer: {
+      candidates: [
+        { kind: "COUPON_OFFER", offerCode: "OFFER1" },
+        { kind: "TARGET", targetCode: "SUMMER" },
+      ],
+      goal: "Bring lapsed members back",
+      model: "clef-flash",
+      minConfidence: 0.4,
+      fallbackOffer: { kind: "COUPON_OFFER", offerCode: "OFFER1" },
+    },
+  },
 };
 
 describe("expressionActionSchema", () => {
-  it("accepts every one of the 18 corrected actions", () => {
+  it("accepts every one of the 19 actions", () => {
     expect(Object.keys(VALID_ACTIONS).sort()).toEqual([...ACTION_NAMES].sort());
     for (const [name, sample] of Object.entries(VALID_ACTIONS)) {
       expect(expressionActionSchema.safeParse(sample).success, name).toBe(true);
     }
+  });
+
+  it("keeps an Issue Program Currency recipient, including a type a newer API adds", () => {
+    const recipient = { type: "MEMBER_GROUP", customerGroupTypeCode: "DEALER", fallback: "SKIP" };
+    const parsed = expressionActionSchema.parse({
+      issueProgramCurrency: {
+        ...VALID_ACTIONS.issueProgramCurrency.issueProgramCurrency,
+        recipient,
+      },
+    }) as { issueProgramCurrency: { recipient?: unknown } };
+    expect(parsed.issueProgramCurrency.recipient).toEqual(recipient);
+    expect(
+      expressionActionSchema.safeParse({
+        issueProgramCurrency: {
+          ...VALID_ACTIONS.issueProgramCurrency.issueProgramCurrency,
+          recipient: { type: "HOUSEHOLD" },
+        },
+      }).success
+    ).toBe(true);
   });
 
   it("rejects a numeric action missing its required amount fields", () => {
@@ -161,6 +231,43 @@ describe("rewardActionSchema (NL → reward scope)", () => {
       },
     };
     expect(rewardActionSchema.safeParse(earnRate).success).toBe(true);
+  });
+
+  it("accepts an earn rate that multiplies by another event field (operandPath)", () => {
+    const action = {
+      issueProgramCurrency: {
+        programCurrencyCode: "POINTS",
+        isFixedAmount: false,
+        defaultResult: 0,
+        path: "$.eventData.basePoints",
+        preOperation: { multiply: { operandPath: "$.eventData.bonusMultiplier" } },
+      },
+    };
+    expect(rewardActionSchema.parse(action)).toEqual(action);
+  });
+
+  it("keeps the award's metadata on an issue action, so per-category caps can scope to it (api#3282)", () => {
+    const fromEvent = {
+      issueProgramCurrency: {
+        programCurrencyCode: "POINTS",
+        isFixedAmount: true,
+        defaultResult: 10,
+        metadataTypeCodeValue: "category",
+        metadataCodePath: "$.eventData.category",
+      },
+    };
+    expect(rewardActionSchema.parse(fromEvent)).toEqual(fromEvent);
+    const fixed = {
+      issueProgramCurrency: {
+        programCurrencyCode: "POINTS",
+        isFixedAmount: true,
+        defaultResult: 10,
+        metadataTypeCodePath: "$.eventData.categoryType",
+        metadataCodeValue: "drinks",
+      },
+    };
+    expect(rewardActionSchema.parse(fixed)).toEqual(fixed);
+    expect(expressionActionSchema.parse(fromEvent)).toEqual(fromEvent);
   });
 
   it("structurally rejects every out-of-scope action", () => {
@@ -390,10 +497,11 @@ const VALID_OPERATORS: Record<string, unknown> = {
       directOnly: false,
     },
   },
+  hasConsent: { hasConsent: { channel: "EMAIL", purpose: "MARKETING" } },
 };
 
 describe("expressionSchema", () => {
-  it("accepts every one of the 34 corrected operators", () => {
+  it("accepts every one of the 35 corrected operators", () => {
     expect(Object.keys(VALID_OPERATORS).sort()).toEqual([...ALL_OPERATORS].sort());
     for (const [name, sample] of Object.entries(VALID_OPERATORS)) {
       expect(expressionSchema.safeParse(sample).success, name).toBe(true);
@@ -453,6 +561,33 @@ describe("expressionSchema", () => {
           inMetadataGroup: { path: "$.x", metadataTypeCode: "STORE", metadataGroupCode: "" },
         }).success
       ).toBe(false);
+    });
+  });
+
+  describe("hasConsent (backend HasConsentExpression, api#1836 slice 3b)", () => {
+    // The JSON the Platform API writes back: channel and purpose upper-cased, and the derived path.
+    const BACKEND_JSON = {
+      hasConsent: {
+        channel: "SMS",
+        purpose: "MARKETING",
+        path: "$.consents.SMS.MARKETING",
+        defaultResult: false,
+      },
+    } as const;
+
+    it("round-trips the backend shape without dropping or renaming fields", () => {
+      const parsed = expressionSchema.parse(BACKEND_JSON);
+      expect(JSON.parse(JSON.stringify(parsed))).toEqual(BACKEND_JSON);
+      expect(conditionExpressionSchema.parse(BACKEND_JSON)).toEqual(BACKEND_JSON);
+    });
+
+    it("accepts an omitted purpose (the API defaults it to MARKETING)", () => {
+      expect(expressionSchema.safeParse({ hasConsent: { channel: "PUSH" } }).success).toBe(true);
+    });
+
+    it("requires a channel", () => {
+      expect(expressionSchema.safeParse({ hasConsent: { channel: "" } }).success).toBe(false);
+      expect(expressionSchema.safeParse({ hasConsent: {} }).success).toBe(false);
     });
   });
 
@@ -641,7 +776,7 @@ describe("expressionSchema", () => {
 describe("conditionExpressionSchema", () => {
   it("accepts every operator tree the full schema accepts (identical operator set)", () => {
     // The recursive operator set is identical to the full schema; only the nested
-    // `actions` field is dropped. So every one of the 34 operators must parse.
+    // `actions` field is dropped. So every one of the 35 operators must parse.
     for (const [name, sample] of Object.entries(VALID_OPERATORS)) {
       expect(conditionExpressionSchema.safeParse(sample).success, name).toBe(true);
     }
@@ -671,5 +806,58 @@ describe("conditionExpressionSchema", () => {
     for (const name of ACTION_NAMES) {
       expect(conditionExpressionSchema.safeParse(VALID_ACTIONS[name]).success, name).toBe(false);
     }
+  });
+});
+
+describe("issueNextBestOffer", () => {
+  const parse = (body: Record<string, unknown>) =>
+    expressionActionSchema.safeParse({ issueNextBestOffer: body });
+
+  it("accepts offer and promotion candidates by id as well as by code", () => {
+    expect(
+      parse({
+        candidates: [
+          { kind: "COUPON_OFFER", couponOfferId: "cofr_1" },
+          { kind: "EXTERNAL_OFFER", externalOfferId: "xofr_1" },
+          { kind: "TARGET", targetId: "etgt_1" },
+        ],
+      }).success
+    ).toBe(true);
+  });
+
+  it("keeps a candidate kind it doesn't know, so a newer API's rule still parses", () => {
+    const result = parse({ candidates: [{ kind: "BUNDLE", bundleCode: "B1" }] });
+    expect(result.success).toBe(true);
+    // Its fields ride along, so saving the rule doesn't drop them (review f32).
+    const action = result.data as { issueNextBestOffer?: { candidates?: unknown[] } } | undefined;
+    expect(action?.issueNextBestOffer?.candidates?.[0]).toEqual({
+      kind: "BUNDLE",
+      bundleCode: "B1",
+    });
+  });
+
+  it("rejects a confidence outside 0 to 1 and an unknown model", () => {
+    expect(parse({ candidates: [], minConfidence: 1.5 }).success).toBe(false);
+    expect(parse({ candidates: [], minConfidence: -0.1 }).success).toBe(false);
+    expect(parse({ candidates: [], minConfidence: 0 }).success).toBe(true);
+    expect(parse({ candidates: [], minConfidence: 1 }).success).toBe(true);
+    expect(parse({ candidates: [], model: "gpt" }).success).toBe(false);
+    expect(parse({ candidates: [], model: "clef" }).success).toBe(true);
+  });
+
+  it("names the three candidate kinds the API takes", () => {
+    expect([...NEXT_BEST_OFFER_CANDIDATE_KINDS]).toEqual([
+      "COUPON_OFFER",
+      "EXTERNAL_OFFER",
+      "TARGET",
+    ]);
+  });
+
+  it("is rule-only: flows never offer it", () => {
+    expect([...RULE_ONLY_ACTION_NAMES]).toEqual(["issueNextBestOffer"]);
+  });
+
+  it("is not a reward the NL generator emits", () => {
+    expect(rewardActionSchema.safeParse(VALID_ACTIONS.issueNextBestOffer).success).toBe(false);
   });
 });

@@ -41,7 +41,7 @@ export function nameFrom<T extends { name?: string; code?: string }>(
 // actually references (adversarial review finding: this hook fired all 7
 // entity-list queries unconditionally on every mount).
 const PROGRAM_KEYS = ["programId", "programCode"];
-const OFFER_KEYS = ["couponOfferId", "couponOfferCode", "offerId", "offerCode"];
+const OFFER_KEYS = ["couponOfferId", "couponOfferCode", "offerId", "offerCode", "externalOfferId"];
 const BADGE_KEYS = ["badgeId", "badgeCode"];
 const TIER_KEYS = ["tierId", "tierCode"];
 const TARGET_KEYS = ["targetId", "targetCode"];

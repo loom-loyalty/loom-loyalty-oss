@@ -45,11 +45,9 @@ import {
 import { Skeleton } from "../primitives/skeleton.js";
 import { ExpressionAiBuilder } from "./expression-ai-builder.js";
 import { ExpressionBuilder } from "./expression-builder.js";
-import { ExpressionMigrationNotice } from "./expression-migration-notice.js";
 import { ExpressionSummary } from "./expression-summary.js";
 import { ExpressionTemplatePicker } from "./expression-template-picker.js";
 import { ExpressionValidation } from "./expression-validation.js";
-import { normalizeExpression } from "./migrate.js";
 import type {
   Expression,
   ExpressionModalAiBridge,
@@ -112,7 +110,6 @@ export function ExpressionModal({
   open,
   onOpenChange,
   initialExpression,
-  rawInitialExpression,
   onSave,
   disabled,
   mode,
@@ -129,16 +126,11 @@ export function ExpressionModal({
   onDraftChange,
   templates,
   renderConditionAside,
+  hiddenActionTypes,
+  issueRecipientGroupTypes,
 }: ExpressionModalProps): ReactNode {
-  // The working copy edits the NORMALIZED tree; the migration notice inspects
-  // the RAW `rawInitialExpression` (normalize deletes some corrupt fields
-  // before they can be surfaced) — mirrors `condition-expression-sheet.tsx`.
-  const normalizedInitial = useMemo(
-    () => (initialExpression ? normalizeExpression(initialExpression) : null),
-    [initialExpression]
-  );
-
-  const [draft, setDraft] = useState<Expression | null>(() => normalizedInitial);
+  // The working copy is the stored expression as is: nothing renamed or dropped.
+  const [draft, setDraft] = useState<Expression | null>(() => initialExpression ?? null);
 
   useEffect(() => {
     onDraftChange?.(draft);
@@ -176,7 +168,7 @@ export function ExpressionModal({
   const [aiSessionSuppressed, setAiSessionSuppressed] = useState(false);
   if (open !== prevOpen) {
     setPrevOpen(open);
-    setDraft(normalizedInitial);
+    setDraft(initialExpression ?? null);
     pathErrorsRef.current = new Map();
     fieldNamesRef.current = new Map();
     setPathErrorCount(0);
@@ -252,7 +244,10 @@ export function ExpressionModal({
 
   const canFix = aiBar?.isFlatReward ? aiBar.isFlatReward(draft) : draft !== null;
 
-  const treeErrors = useMemo(() => (draft ? validateExpressionTree(draft) : []), [draft]);
+  const treeErrors = useMemo(
+    () => (draft ? validateExpressionTree(draft, "root", { mode }) : []),
+    [draft, mode]
+  );
   const hasBlockingTreeErrors = treeErrors.some((e) => e.severity === "error");
   const canSave = !disabled && draft !== null && !hasBlockingTreeErrors && pathErrorCount === 0;
 
@@ -344,12 +339,10 @@ export function ExpressionModal({
 
             {/* Scrollable builder body */}
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-1">
-              <ExpressionMigrationNotice expression={rawInitialExpression ?? initialExpression} />
-
               {draft === null && !!templates?.length && (
                 <ExpressionTemplatePicker
                   templates={templates}
-                  onSelect={(expr) => aiStep.onBuilderChange(normalizeExpression(expr))}
+                  onSelect={(expr) => aiStep.onBuilderChange(expr)}
                   disabled={disabled}
                 />
               )}
@@ -373,6 +366,8 @@ export function ExpressionModal({
                   isResolvingSchema={isResolvingSchema}
                   presentation="sentence"
                   renderConditionAside={renderConditionAside}
+                  hiddenActionTypes={hiddenActionTypes}
+                  issueRecipientGroupTypes={issueRecipientGroupTypes}
                   label=""
                   helperText=""
                 />

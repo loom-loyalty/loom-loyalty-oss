@@ -4,6 +4,7 @@
  * Commands:
  * - generate: Download OpenAPI spec and regenerate API client
  * - plan, apply, status: Manage the organization's configuration from loom-loyalty-config.yaml
+ * - seed: Fill a demo organization from a story; `seed moment <name>` runs a live moment
  * - pull: Write the organization's live configuration to loom-loyalty-config.yaml
  * - use: Save the organization environment a deployment signs in to, in .treadlerc
  * - logout: Forget the sign-in saved in the keychain
@@ -20,6 +21,7 @@ import { generate, parseArgs } from "./commands/generate.js";
 import { runLogoutCommand } from "./commands/logout.js";
 import { runManifestCommand } from "./commands/manifest.js";
 import { runPullCommand } from "./commands/pull.js";
+import { runSeedCommand } from "./commands/seed.js";
 import { runUseCommand } from "./commands/use.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -68,6 +70,11 @@ export async function main(args: string[]): Promise<void> {
 
     case "pull": {
       process.exitCode = await runPullCommand(args.slice(1));
+      break;
+    }
+
+    case "seed": {
+      process.exitCode = await runSeedCommand(args.slice(1));
       break;
     }
 
@@ -127,6 +134,7 @@ Commands:
   status      List workflow requests waiting for the manifest's records
   doctor      Check sign-in, organization, permissions, dependencies and drift; --fix repairs what it can
   pull        Write the organization's live configuration to loom-loyalty-config.yaml
+  seed        Fill a demo organization from a story; "seed moment <name>" runs a live moment
   use         Save the organization environment to sign in to, in .treadlerc
   logout      Forget the sign-in saved in your keychain
   config      Hub configuration files; the manifest's hub: section replaces push and pull

@@ -22,6 +22,26 @@ const cases: Array<[string, Record<string, unknown>, string]> = [
     "Issue 10 POINTS to the customer",
   ],
   [
+    "issueProgramCurrency",
+    {
+      defaultResult: 80,
+      isFixedAmount: true,
+      programCurrencyCode: "POINTS",
+      recipient: { type: "MEMBER_GROUP", customerGroupTypeCode: "DEALER", fallback: "SKIP" },
+    },
+    "Issue 80 POINTS to the customer's DEALER group (nothing if they have none)",
+  ],
+  [
+    "issueProgramCurrency",
+    {
+      defaultResult: 80,
+      isFixedAmount: true,
+      programCurrencyCode: "POINTS",
+      recipient: { type: "MEMBER_GROUP", customerGroupTypeCode: "DEALER", fallback: "MEMBER" },
+    },
+    "Issue 80 POINTS to the customer's DEALER group (or the customer if they have none)",
+  ],
+  [
     "withdrawProgramCurrency",
     { defaultResult: 10, isFixedAmount: true, programCurrencyCode: "POINTS" },
     "Withdraw 10 POINTS from the customer",
@@ -67,6 +87,39 @@ const cases: Array<[string, Record<string, unknown>, string]> = [
     "Issue external offer Free Delivery at 25",
   ],
   ["cancelCustomerExternalOffer", { offerId: "offer-1" }, "Cancel external offer Free Delivery"],
+  [
+    "issueNextBestOffer",
+    {
+      candidates: [
+        { kind: "COUPON_OFFER", offerCode: "A" },
+        { kind: "TARGET", targetCode: "P" },
+        { kind: "EXTERNAL_OFFER", offerCode: "X" },
+      ],
+      fallbackOffer: { kind: "COUPON_OFFER", offerCode: "A" },
+    },
+    "Next best offer: 3 candidates, fallback Free Delivery",
+  ],
+  [
+    "issueNextBestOffer",
+    {
+      candidates: [
+        { kind: "COUPON_OFFER", offerCode: "A" },
+        { kind: "TARGET", targetCode: "P" },
+      ],
+      fallbackOffer: { kind: "TARGET", targetCode: "P" },
+    },
+    "Next best offer: 2 candidates, fallback Monthly Spend",
+  ],
+  [
+    "issueNextBestOffer",
+    {
+      candidates: [
+        { kind: "COUPON_OFFER", offerCode: "A" },
+        { kind: "TARGET", targetCode: "P" },
+      ],
+    },
+    "Next best offer: 2 candidates, no fallback",
+  ],
 ];
 
 describe("getActionSummary", () => {
@@ -95,5 +148,12 @@ describe("getActionSummary", () => {
       </>
     );
     expect(screen.getByText("Order total")).toBeInTheDocument();
+  });
+});
+
+describe("getActionSummary for issueNextBestOffer", () => {
+  it("asks for candidates when there are none", () => {
+    render(<>{getActionSummary("issueNextBestOffer", { candidates: [] }, resolve)}</>);
+    expect(screen.getByText("Set candidates")).toHaveClass("text-destructive");
   });
 });

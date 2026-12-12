@@ -203,3 +203,28 @@ describe("ExpressionSummary — anniversary (birthday) shape", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("ExpressionSummary — consent condition", () => {
+  it("summarizes hasConsent as the channel the member opted in to", () => {
+    render(
+      <ExpressionSummary
+        label="When"
+        expression={{ hasConsent: { channel: "SMS", purpose: "MARKETING" } }}
+      />
+    );
+    expect(screen.getByText(/opted in to SMS marketing/)).toBeInTheDocument();
+  });
+
+  it("reads as prose in friendly mode", () => {
+    render(
+      <ExpressionSummary
+        label="When"
+        friendly
+        expression={{ hasConsent: { channel: "EMAIL", purpose: "MARKETING" } }}
+      />
+    );
+    expect(
+      screen.getByText(/Applies when the member opted in to email marketing\./)
+    ).toBeInTheDocument();
+  });
+});

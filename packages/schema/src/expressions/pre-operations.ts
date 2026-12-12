@@ -27,9 +27,19 @@ export const DATE_TIME_OPERANDS = [
 ] as const;
 export type DateTimeOperand = (typeof DATE_TIME_OPERANDS)[number];
 
-// A numeric pre-op operand. The operand field is `operand` (was `value` in the
-// drifted FE types).
-const operandField = z.object({ operand: z.number() });
+// A numeric pre-op's right operand: a constant (`operand`, was `value` in the
+// drifted FE types) or, since api#3282, another field of the same document
+// (`operandPath`, a JsonPath such as `$.eventData.bonusMultiplier`). Exactly
+// one: the engine refuses both at save. A missing, null or non-numeric field,
+// or a zero divisor, makes the action award nothing (no default of 1).
+const operandField = z
+  .object({
+    operand: z.number().optional(),
+    operandPath: z.string().regex(/^\$\./, "JsonPath must start with $.").optional(),
+  })
+  .refine((op) => (op.operand === undefined) !== (op.operandPath === undefined), {
+    message: "Set operand (a fixed number) or operandPath (another field), not both or neither",
+  });
 
 const addOperationSchema = z.object({ add: operandField });
 const subtractOperationSchema = z.object({ subtract: operandField });
@@ -117,8 +127,8 @@ export const PRE_OPERATION_NAMES = [
 export type PreOperationName = (typeof PRE_OPERATION_NAMES)[number];
 
 /**
- * Numeric pre-operations. Their operand field is `operand`; used by read-time
- * migration to know which pre-ops carry a numeric operand.
+ * Numeric pre-operations. Their right operand is `operand` or `operandPath`;
+ * used by read-time migration to know which pre-ops carry a numeric operand.
  */
 export const NUMERIC_PRE_OPERATIONS = [
   "add",

@@ -13,6 +13,16 @@ export { AnalyticsUpgradeBanner } from "./analytics-upgrade-banner";
 export { BarRanking, type BarRankingItem } from "./bar-ranking";
 export { DashboardSummaryCards } from "./dashboard-summary-cards";
 export { DecileDistribution } from "./decile-distribution";
+export {
+  HoldoutResultCard,
+  type HoldoutGroup,
+  type HoldoutResultCardProps,
+} from "./holdout-result-card";
+export {
+  MarginWaterfall,
+  type MarginWaterfallProps,
+  type MarginWaterfallStep,
+} from "./margin-waterfall";
 export { DistributionChart, type DistributionDatum } from "./distribution-chart";
 export { LifecycleFunnel } from "./lifecycle-funnel";
 export { LockedPremiumSection } from "./locked-premium-section";

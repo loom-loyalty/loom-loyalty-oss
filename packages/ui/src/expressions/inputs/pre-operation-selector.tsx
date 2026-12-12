@@ -15,7 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../primitives/select.js";
+import { useExpressionContext } from "../expression-context";
 import type { PreOperation } from "../types";
+import { JsonPathInput } from "./json-path-input";
 
 export interface PreOperationSelectorProps {
   value?: PreOperation;
@@ -126,6 +128,16 @@ export function PreOperationSelector({
   };
 
   const needsOperandInput = NUMERIC_PRE_OPS.includes(currentType);
+  // A numeric operand is a fixed number or, since api#3282, another field
+  // (operandPath). Exactly one is kept: the engine refuses both at save.
+  const operandFromField = typeof data.operandPath === "string";
+  // Only an event rule reads a field operand; an audience segment can't compile
+  // one. An existing field operand still shows, so it can be switched back.
+  const { mode } = useExpressionContext();
+  const showOperandSource = mode === undefined || mode === "event" || operandFromField;
+  const setOperand = (next: { operand: number } | { operandPath: string }): void => {
+    onChange({ [currentType]: next } as unknown as PreOperation);
+  };
   const needsPatternInput = currentType === "datetime" || currentType === "matchesCurrentDate";
 
   return (
@@ -155,14 +167,46 @@ export function PreOperationSelector({
       {needsOperandInput && (
         <>
           <span className={CHIP_CLASS}>{NUMERIC_SYMBOLS[currentType]}</span>
-          <Input
-            type="number"
-            value={(data.operand as number) ?? 0}
-            onChange={(event) => patchData({ operand: Number(event.target.value) })}
-            disabled={disabled}
-            className={INLINE_INPUT_CLASS}
-            aria-label="Operation operand"
-          />
+          {showOperandSource && (
+            <Select
+              value={operandFromField ? "field" : "number"}
+              onValueChange={(source) =>
+                setOperand(source === "field" ? { operandPath: "" } : { operand: 1 })
+              }
+              disabled={disabled}
+            >
+              <SelectTrigger
+                aria-label="Operand source"
+                className="bg-card min-h-11 w-auto min-w-24 text-xs sm:min-h-8"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="number">a number</SelectItem>
+                <SelectItem value="field">a field</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+          {operandFromField ? (
+            // The same sentence-style field picker as a condition's path pill,
+            // inline on this row: browse the event's fields, no JsonPath typing.
+            <JsonPathInput
+              value={data.operandPath as string}
+              onChange={(operandPath) => setOperand({ operandPath })}
+              label=""
+              presentation="sentence"
+              disabled={disabled}
+            />
+          ) : (
+            <Input
+              type="number"
+              value={(data.operand as number) ?? 0}
+              onChange={(event) => setOperand({ operand: Number(event.target.value) })}
+              disabled={disabled}
+              className={INLINE_INPUT_CLASS}
+              aria-label="Operation operand"
+            />
+          )}
         </>
       )}
 

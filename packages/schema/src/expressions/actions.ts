@@ -3,7 +3,7 @@
  * (issue currency, grant a coupon, move a tier, tag metadata, …).
  *
  * Each action serializes as a wrapper object: `{ "<actionName>": { … } }`.
- * (18 actions total.)
+ * (19 actions total.)
  *
  * Two structural notes:
  *  - Every action inherits `path` + `preOperation` + `defaultResult`; numeric
@@ -47,6 +47,17 @@ const jsonPathBaseFields = {
   preOperation: preOperationSchema.optional(),
 };
 
+// The award's metadata (for example its product category), as a fixed value or
+// read from the event. Capping targets pinned to that metadata type cap only
+// awards with a matching code (api#3282); a missing or uncovered code fails
+// the event (EVENT_AWARD_METADATA_NOT_CAPPED).
+const awardMetadataFields = {
+  metadataTypeCodePath: jsonPathSchema.optional(),
+  metadataTypeCodeValue: z.string().optional(),
+  metadataCodePath: jsonPathSchema.optional(),
+  metadataCodeValue: z.string().optional(),
+};
+
 // Numeric-emitting actions (issue/withdraw currency, add counter).
 const numericActionFields = {
   ...jsonPathBaseFields,
@@ -55,6 +66,21 @@ const numericActionFields = {
   roundingAlgorithm: z.enum(ROUNDING_ALGORITHMS).optional(),
   decimalPlaces: z.number().int().optional(),
 };
+
+/**
+ * Who an issue action pays (customer groups). Left out, the member the event is for.
+ * MEMBER_GROUP pays that member's active group of `customerGroupTypeCode`, and `fallback`
+ * says what happens when they have none: SKIP issues nothing, MEMBER pays the member.
+ */
+export const issueRecipientSchema = z.object({
+  // Plain strings, so a value a newer API adds still parses (MEMBER, MEMBER_GROUP today).
+  type: z.string().optional(),
+  customerGroupTypeCode: z.string().optional(),
+  // SKIP or MEMBER today.
+  fallback: z.string().optional(),
+});
+
+export type IssueRecipient = z.infer<typeof issueRecipientSchema>;
 
 const issueProgramCurrencyActionSchema = z.object({
   issueProgramCurrency: z.object({
@@ -68,6 +94,8 @@ const issueProgramCurrencyActionSchema = z.object({
     pendingDate: z.string().optional(),
     expiryDate: z.string().optional(),
     synchronous: z.boolean().optional(),
+    recipient: issueRecipientSchema.optional(),
+    ...awardMetadataFields,
   }),
 });
 
@@ -275,7 +303,63 @@ const cancelCustomerExternalOfferActionSchema = z.object({
 });
 
 /**
- * ExpressionAction — union of the 18 backend action subtypes.
+ * The candidate kinds the API takes for `issueNextBestOffer`: a coupon offer, an
+ * external offer, or a promotion (target) the customer is registered into.
+ */
+export const NEXT_BEST_OFFER_CANDIDATE_KINDS = [
+  "COUPON_OFFER",
+  "EXTERNAL_OFFER",
+  "TARGET",
+] as const;
+export type NextBestOfferCandidateKind = (typeof NEXT_BEST_OFFER_CANDIDATE_KINDS)[number];
+
+/** Model choices for the Next Best Offer decision. */
+export const NEXT_BEST_OFFER_MODELS = ["clef-flash", "clef"] as const;
+
+/** API limits on the candidate list (`IssueNextBestOfferEventRuleAction`). */
+export const NEXT_BEST_OFFER_MIN_CANDIDATES = 2;
+export const NEXT_BEST_OFFER_MAX_CANDIDATES = 50;
+export const NEXT_BEST_OFFER_MAX_GOAL_LENGTH = 2000;
+
+/**
+ * One thing the action may give: an offer by code or id (the id field matching its
+ * kind), or a promotion by `targetCode` / `targetId`. `kind` stays an open string so a
+ * rule written by a newer API, with a kind this client doesn't know, still parses and
+ * renders; the editor only offers the known kinds. Unknown keys pass through.
+ */
+export const nextBestOfferCandidateSchema = z
+  .object({
+    kind: z.string().min(1),
+    offerCode: z.string().optional(),
+    couponOfferId: z.string().optional(),
+    externalOfferId: z.string().optional(),
+    targetCode: z.string().optional(),
+    targetId: z.string().optional(),
+  })
+  .passthrough();
+
+export type NextBestOfferCandidate = z.infer<typeof nextBestOfferCandidateSchema>;
+
+/**
+ * Issue the one candidate the customer is most likely to use (rule-only; never in a
+ * flow). Count, fallback-is-a-candidate and duplicate checks are the editor's
+ * validation, so a draft mid-edit still parses; the API enforces them on save.
+ */
+const issueNextBestOfferActionSchema = z.object({
+  issueNextBestOffer: z.object({
+    ...jsonPathBaseFields,
+    defaultResult: z.boolean().optional(),
+    candidates: z.array(nextBestOfferCandidateSchema),
+    goal: z.string().max(NEXT_BEST_OFFER_MAX_GOAL_LENGTH).optional(),
+    model: z.enum(NEXT_BEST_OFFER_MODELS).optional(),
+    minConfidence: z.number().min(0).max(1).optional(),
+    fallbackOffer: nextBestOfferCandidateSchema.optional(),
+    synchronous: z.literal(false).optional(),
+  }),
+});
+
+/**
+ * ExpressionAction — union of the 19 backend action subtypes.
  */
 export const expressionActionSchema = z.union([
   issueProgramCurrencyActionSchema,
@@ -296,6 +380,7 @@ export const expressionActionSchema = z.union([
   sendNotificationActionSchema,
   issueCustomerExternalOfferActionSchema,
   cancelCustomerExternalOfferActionSchema,
+  issueNextBestOfferActionSchema,
 ]);
 
 export type ExpressionAction = z.infer<typeof expressionActionSchema>;
@@ -325,8 +410,9 @@ export type IssueCustomerExternalOfferAction = z.infer<
 export type CancelCustomerExternalOfferAction = z.infer<
   typeof cancelCustomerExternalOfferActionSchema
 >;
+export type IssueNextBestOfferAction = z.infer<typeof issueNextBestOfferActionSchema>;
 
-/** All 18 action names, for allowlists and prompt grounding. */
+/** All 19 action names, for allowlists and prompt grounding. */
 export const ACTION_NAMES = [
   "issueProgramCurrency",
   "withdrawProgramCurrency",
@@ -346,9 +432,18 @@ export const ACTION_NAMES = [
   "sendNotification",
   "issueCustomerExternalOffer",
   "cancelCustomerExternalOffer",
+  "issueNextBestOffer",
 ] as const;
 
 export type ActionName = (typeof ACTION_NAMES)[number];
+
+/**
+ * Actions a rule may carry but a flow step may not. The API refuses them in flows
+ * (`RULE_ACTION_NEXT_BEST_OFFER_IN_FLOW`), so flow editors leave them out.
+ */
+export const RULE_ONLY_ACTION_NAMES = [
+  "issueNextBestOffer",
+] as const satisfies readonly ActionName[];
 
 /**
  * Coupon mutation actions (use / hold / return). Their `defaultResult` is the
@@ -389,7 +484,7 @@ const rewardCurrencyFields = {
 };
 
 const rewardIssueProgramCurrencySchema = z.object({
-  issueProgramCurrency: z.object(rewardCurrencyFields),
+  issueProgramCurrency: z.object({ ...rewardCurrencyFields, ...awardMetadataFields }),
 });
 
 const rewardWithdrawProgramCurrencySchema = z.object({

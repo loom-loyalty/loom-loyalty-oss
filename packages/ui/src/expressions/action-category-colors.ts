@@ -8,6 +8,7 @@ const CATEGORY_COLOR_CLASSES: Record<string, string> = {
   Audiences: "bg-primary",
   Metadata: "bg-secondary",
   "External Offers": "bg-accent",
+  Personalization: "bg-primary",
 };
 
 const ACTION_COLOR_CLASSES = Object.fromEntries(

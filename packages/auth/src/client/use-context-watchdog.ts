@@ -11,6 +11,11 @@
  * browsers without it (Safari < 15.4). A `visibilitychange` re-check catches
  * any signal a backgrounded tab missed.
  *
+ * Every signal carries the time it was sent. A tab ignores any signal sent
+ * before its page loaded: the session it loaded already reflects that switch.
+ * Without this, the localStorage note (never cleared) made every return to a
+ * tab reload it once the browser's last switch named another org.
+ *
  * Everything is guarded for SSR / Cloudflare Workers (no `window`).
  */
 
@@ -45,9 +50,15 @@ export interface ContextChangeMessage {
   type: "context-changed";
   orgKey: string;
   envId?: string;
+  /**
+   * Epoch ms when the switch was announced. Optional because a release from
+   * before it was added posts channel messages without one; such a live
+   * message is still honored.
+   */
+  ts?: number;
 }
 
-/** localStorage fallback payload — same as the message plus a timestamp to force a change event. */
+/** localStorage fallback payload; `ts` also forces a change event for repeat switches. */
 interface StoredContextChange extends ContextChangeMessage {
   ts: number;
 }
@@ -94,7 +105,7 @@ export function isOutOfSync(inMemory: ContextSnapshot, message: ContextChangeMes
 export function broadcastContextChange(orgKey: string, envId?: string): void {
   if (typeof window === "undefined") return;
 
-  const message: ContextChangeMessage = { type: "context-changed", orgKey };
+  const message: ContextChangeMessage = { type: "context-changed", orgKey, ts: Date.now() };
   if (envId != null) message.envId = envId;
 
   // Primary transport: BroadcastChannel.
@@ -111,7 +122,7 @@ export function broadcastContextChange(orgKey: string, envId?: string): void {
   // Fallback transport: localStorage write fires a `storage` event in other tabs.
   // ts guarantees the value changes even when switching to the same ids twice.
   try {
-    const stored: StoredContextChange = { ...message, ts: Date.now() };
+    const stored: StoredContextChange = { ...message, ts: message.ts ?? Date.now() };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
   } catch {
     // localStorage may be unavailable.
@@ -139,17 +150,50 @@ function armSuppressWindow(): void {
   }
 }
 
+/**
+ * Wall-clock time this page's navigation started. Every session snapshot the
+ * page holds (Hub's server-rendered token, the Dashboard's /api/auth/me read)
+ * was taken after this, so any switch announced earlier is already reflected.
+ * Computed as `Date.now() - performance.now()` while the module loads, seconds
+ * after navigation: it stays on the clock that stamps `ts`, where Chrome's
+ * `performance.timeOrigin` can drift from it after the machine sleeps.
+ */
+const PAGE_LOADED_AT =
+  Date.now() -
+  (typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : 0);
+
+/**
+ * True when a signal could announce a switch this page has not seen yet. A
+ * signal sent before the page loaded is already reflected in the session the
+ * page loaded with; one stamped in the future comes from a moved clock and
+ * would otherwise match on every focus. A live message with no timestamp
+ * comes from an older release and is honored.
+ */
+function isFreshSignal(message: ContextChangeMessage, now: number = Date.now()): boolean {
+  if (message.ts === undefined) return true;
+  return message.ts >= PAGE_LOADED_AT && message.ts <= now;
+}
+
 /** Parse a localStorage fallback payload into a message, or null if invalid. */
 function parseStoredMessage(raw: string | null): ContextChangeMessage | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<StoredContextChange>;
-    if (parsed?.type !== "context-changed" || typeof parsed.orgKey !== "string") {
+    if (
+      parsed?.type !== "context-changed" ||
+      typeof parsed.orgKey !== "string" ||
+      typeof parsed.ts !== "number" ||
+      !Number.isFinite(parsed.ts)
+    ) {
+      // A note without a valid time can't be dated, so it can't be trusted to be new.
       return null;
     }
     const message: ContextChangeMessage = {
       type: "context-changed",
       orgKey: parsed.orgKey,
+      ts: parsed.ts,
     };
     if (typeof parsed.envId === "string") message.envId = parsed.envId;
     return message;
@@ -181,6 +225,9 @@ export function useContextWatchdog(getInMemoryContext: () => ContextSnapshot): v
     let lastMessage: ContextChangeMessage | null = null;
 
     const scheduleReloadIfDrifted = (message: ContextChangeMessage): void => {
+      // A switch from before this page loaded is already reflected; don't keep
+      // it for the focus re-check either.
+      if (!isFreshSignal(message)) return;
       lastMessage = message;
       // Suppress is checked per signal (not once at mount) so the tab keeps
       // listening for future switches and only skips reloads during the short
@@ -206,7 +253,10 @@ export function useContextWatchdog(getInMemoryContext: () => ContextSnapshot): v
         channel.onmessage = (event: MessageEvent) => {
           const data = event.data as ContextChangeMessage | undefined;
           if (data?.type === "context-changed" && typeof data.orgKey === "string") {
-            scheduleReloadIfDrifted(data);
+            const message: ContextChangeMessage = { type: "context-changed", orgKey: data.orgKey };
+            if (typeof data.envId === "string") message.envId = data.envId;
+            if (typeof data.ts === "number") message.ts = data.ts;
+            scheduleReloadIfDrifted(message);
           }
         };
       } catch {

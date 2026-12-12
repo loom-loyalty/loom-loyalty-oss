@@ -334,12 +334,13 @@ export function ExpiryRuleFormSheet({
           )}
           {type === "FIXED_PERIOD" && (
             <p className="text-muted-foreground text-xs">
-              Balances expire after a fixed period from the program start date.
+              Each award expires a fixed period after it was earned.
             </p>
           )}
           {type === "ROLLING_PERIOD" && (
             <p className="text-muted-foreground text-xs">
-              Each balance expires after a rolling period from when it was earned.
+              The balance expires after a period with no activity. Each new activity resets the
+              clock.
             </p>
           )}
         </div>

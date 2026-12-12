@@ -45,6 +45,7 @@ export type {
   GreaterThanEqualsExpression,
   GreaterThanExpression,
   HasBadgeExpression,
+  HasConsentExpression,
   HasProgramCurrencyExpression,
   HoldCustomerCouponAction,
   InExpression,
@@ -55,6 +56,7 @@ export type {
   IssueCustomerCouponAction,
   IssueCustomerExternalOfferAction,
   IssueCustomerTierAction,
+  IssueNextBestOfferAction,
   // Action node types
   IssueProgramCurrencyAction,
   LastEventTimeExpression,
@@ -84,7 +86,11 @@ export type {
 
 import type { Expression, ExpressionAction } from "@loom-loyalty/schema/expressions";
 
-import type { DataModelLike, ExpressionSurfaceMode } from "./expression-context.js";
+import type {
+  DataModelLike,
+  ExpressionSurfaceMode,
+  IssueRecipientGroupType,
+} from "./expression-context.js";
 
 // =============================================================================
 // UI STATE / COMPONENT PROPS (feature-local; not part of the DSL)
@@ -220,13 +226,8 @@ export interface ExpressionModalAiBarProps {
 export interface ExpressionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The normalized working value. Null starts from a blank builder. */
+  /** The stored value, edited as is. Null starts from a blank builder. */
   initialExpression: Expression | null;
-  /**
-   * The RAW persisted value, inspected by `ExpressionMigrationNotice` — normalize
-   * deletes some corrupt fields before they can be surfaced.
-   */
-  rawInitialExpression?: unknown;
   /** Called with the new expression when the user clicks Save. */
   onSave: (expression: Expression | null) => void;
   disabled?: boolean;
@@ -271,6 +272,10 @@ export interface ExpressionModalProps {
    * match count. The caller owns the data fetching.
    */
   renderConditionAside?: (condition: Expression) => ReactNode;
+  /** Action types the "Add action" picker leaves out; existing ones still render. */
+  hiddenActionTypes?: readonly string[];
+  /** Group types an issue action may pay instead of the member (see `ExpressionContextValue`). */
+  issueRecipientGroupTypes?: readonly IssueRecipientGroupType[];
 }
 
 /** A named starter expression offered by `ExpressionModal` on an empty draft. */

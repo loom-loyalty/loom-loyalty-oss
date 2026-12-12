@@ -162,3 +162,114 @@ describe("[audit] PopoverMultiSelect async pagination", () => {
     expect(trigger).toHaveTextContent("Beta");
   });
 });
+
+describe("PopoverMultiSelect pill tags and create choices (Progress & limits layout A)", () => {
+  it("shows an option's tags inside its pill, in the warning tone", () => {
+    render(
+      <PopoverMultiSelect
+        options={[
+          {
+            value: "d",
+            label: "Daily limit",
+            tags: ["Daily limit 1", "Registration"],
+            tone: "warning",
+          },
+          { value: "v", label: "Visits" },
+        ]}
+        value={["d", "v"]}
+        onChange={() => {}}
+      />
+    );
+    const pill = screen.getByText("Daily limit").closest("[data-pill]");
+    expect(pill).toHaveTextContent("Daily limit · Daily limit 1 · Registration");
+    expect(pill?.getAttribute("data-tone")).toBe("warning");
+    const plain = screen.getByText("Visits").closest("[data-pill]");
+    expect(plain?.getAttribute("data-tone")).toBe("default");
+    expect(screen.getByRole("button", { name: "Remove Daily limit" })).toBeTruthy();
+  });
+
+  it("shows every pill when maxVisibleBadges is Infinity", () => {
+    const options = ["a", "b", "c", "d", "e"].map((v) => ({ value: v, label: `Target ${v}` }));
+    render(
+      <PopoverMultiSelect
+        options={options}
+        value={options.map((o) => o.value)}
+        onChange={() => {}}
+        maxVisibleBadges={Infinity}
+      />
+    );
+    for (const o of options) expect(screen.getByText(o.label)).toBeTruthy();
+    expect(screen.queryByText(/^\+\d+$/)).toBeNull();
+  });
+
+  it("offers each create choice and reports which one was picked", () => {
+    const onCreateOption = vi.fn();
+    render(
+      <PopoverMultiSelect
+        options={[{ value: "v", label: "Visits" }]}
+        value={[]}
+        onChange={() => {}}
+        createOptions={[
+          { key: "counter", label: "New counter" },
+          { key: "daily-limit", label: "New limit: Daily limit" },
+        ]}
+        onCreateOption={onCreateOption}
+      />
+    );
+    fireEvent.click(screen.getByRole("combobox"));
+    fireEvent.click(screen.getByText("New limit: Daily limit"));
+    expect(onCreateOption).toHaveBeenCalledWith("daily-limit");
+  });
+
+  it("tells a screen reader what is picked, with each pill's tags, even with an aria-label", () => {
+    render(
+      <PopoverMultiSelect
+        id="counts"
+        aria-label="Add 1 to"
+        aria-describedby="hint"
+        options={[
+          { value: "d", label: "Daily limit", tags: ["Daily limit 1", "Registration"] },
+          { value: "v", label: "Visits" },
+        ]}
+        value={["d", "v"]}
+        onChange={() => {}}
+      />
+    );
+    const trigger = screen.getByRole("combobox", { name: "Add 1 to" });
+    const ids = (trigger.getAttribute("aria-describedby") ?? "").split(" ");
+    expect(ids).toContain("hint");
+    const summary = document.getElementById(ids.find((i) => i !== "hint")!);
+    expect(summary?.textContent).toBe(
+      "Selected: Daily limit (Daily limit 1, Registration), Visits"
+    );
+  });
+
+  it("adds no summary when nothing is picked", () => {
+    render(
+      <PopoverMultiSelect
+        aria-label="Add 1 to"
+        options={[{ value: "v", label: "Visits" }]}
+        value={[]}
+        onChange={() => {}}
+      />
+    );
+    expect(screen.getByRole("combobox").getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("removes nothing when disabled: no remove control, and Enter does nothing", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <PopoverMultiSelect
+        options={[{ value: "v", label: "Visits" }]}
+        value={["v"]}
+        onChange={onChange}
+        disabled
+      />
+    );
+    expect(screen.queryByRole("button", { name: "Remove Visits" })).toBeNull();
+    const pill = container.querySelector("[data-pill]") as HTMLElement;
+    fireEvent.keyDown(pill, { key: "Enter" });
+    fireEvent.click(pill);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

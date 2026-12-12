@@ -13,22 +13,22 @@ Schema name: `loom-loyalty-config.v1`. JSON is also accepted, since it is valid 
 
 ## Sections
 
-| Section                       | Holds                                                                             |
-| ----------------------------- | --------------------------------------------------------------------------------- |
-| `dataModels`                  | Custom fields for events and entities                                             |
-| `metadataTypes`, `metadata`   | Controlled vocabularies and their values (`metadata` entries have `type`, `code`) |
-| `eventTypes`                  | Event types, each with `code`, optional `name`, `description`, `dataModel`        |
-| `identifierTypes`             | Customer identifier types                                                         |
-| `programs`                    | Loyalty programs                                                                  |
-| `expiryRules`, `pendingRules` | When balances expire, and when earned points become usable                        |
-| `programCurrencies`           | Points, miles, stars and so on, per program                                       |
-| `tiers`                       | Membership levels, with a `rank` (lower number is higher)                         |
-| `badges`, `targets`           | Achievements and counters                                                         |
-| `eventRules`                  | One event to immediate actions                                                    |
-| `customerAudiences`           | Lists and segments                                                                |
-| `offers`                      | Rewards and coupons                                                               |
-| `flows`                       | Multi-step journeys with waits and branches                                       |
-| `hub`                         | Settings of the Hub for the environment the file is applied in                    |
+| Section                       | Holds                                                                                     |
+| ----------------------------- | ----------------------------------------------------------------------------------------- |
+| `dataModels`                  | Custom fields for events and entities                                                     |
+| `metadataTypes`, `metadata`   | Controlled vocabularies and their values (`metadata` entries have `type`, `code`)         |
+| `eventTypes`                  | Event types, each with `code`, optional `name`, `description`, `dataModel`, `synchronous` |
+| `identifierTypes`             | Customer identifier types                                                                 |
+| `programs`                    | Loyalty programs                                                                          |
+| `expiryRules`, `pendingRules` | When balances expire, and when earned points become usable                                |
+| `programCurrencies`           | Points, miles, stars and so on, per program                                               |
+| `tiers`                       | Membership levels, with a `rank` (higher number is higher status)                         |
+| `badges`, `targets`           | Achievements and counters                                                                 |
+| `eventRules`                  | One event to immediate actions                                                            |
+| `customerAudiences`           | Lists and segments                                                                        |
+| `offers`                      | Rewards and coupons                                                                       |
+| `flows`                       | Multi-step journeys with waits and branches                                               |
+| `hub`                         | Settings of the Hub for the environment the file is applied in                            |
 
 Program-level records (`programs` through `flows` except `hub`) are the API's create body for that resource, matched by `code`. The CLI only checks that each has a valid `code`. The server validates the rest when it plans, and returns the reason a record plans as `CONFLICT`. Easiest way to learn a record's fields: run `treadle pull` on an organization that has one, or read the matching create operation in the API reference at https://docs.loomloyalty.com.
 
@@ -44,6 +44,15 @@ Program-level records (`programs` through `flows` except `hub`) are the API's cr
 ## Stays outside the file
 
 The organization itself, its environments, roles, API keys and secrets; system records seeded at organization creation; the Hub's subdomain, custom domain, name and custom components.
+
+## Synchronous event types
+
+```yaml
+eventTypes:
+  - { code: habit-log, dataModel: check-in, synchronous: true }
+```
+
+`synchronous: true` makes POST /events process the event before it responds, so the response carries the points and other amounts it awarded. `false` makes it asynchronous again; leaving the key out keeps the live setting (a new event type is asynchronous). The plan's limit on synchronous event types is checked when the file is planned, so a file that goes over it plans as `CONFLICT` and nothing is applied. `treadle pull` writes `synchronous: true` only for synchronous types. Needs an API release with synchronous support; an older API ignores the key.
 
 ## Flows
 

@@ -3,7 +3,7 @@
  * a rule fires / a customer is in a segment.
  *
  * Each operator serializes as a wrapper object: `{ "<opName>": { ...fields } }`.
- * (34 operators total.)
+ * (35 operators total.)
  *
  * Drift-kill strategy: the `Expression` type is hand-written and the recursive
  * Zod schema is annotated `z.ZodType<Expression>`, so `tsc` fails if the schema
@@ -74,6 +74,18 @@ export const FUNNEL_STAGES = [
   "INACTIVE",
 ] as const;
 export type FunnelStage = (typeof FUNNEL_STAGES)[number];
+
+/**
+ * Consent channels a `hasConsent` condition can name (backend `HasConsentExpression.CHANNELS`, api#1836 slice 3b).
+ * The schema accepts any non-empty channel, so a rule saved with a channel added later still parses; the Hub offers
+ * these.
+ */
+export const CONSENT_CHANNELS = ["EMAIL", "SMS", "PUSH"] as const;
+export type ConsentChannel = (typeof CONSENT_CHANNELS)[number];
+
+/** Consent purposes (backend `HasConsentExpression.PURPOSES`). The API defaults an omitted purpose to MARKETING. */
+export const CONSENT_PURPOSES = ["MARKETING"] as const;
+export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 const funnelStageSchema = z.enum(FUNNEL_STAGES);
 
 // =============================================================================
@@ -342,6 +354,20 @@ export interface InMetadataGroupExpression {
     actions?: ExpressionAction[];
   };
 }
+/**
+ * Backend `HasConsentExpression` — JSON type id `hasConsent` (event surface only). True when the member's latest
+ * consent record for the channel and purpose is GRANTED; no record reads false. The API derives `path`
+ * (`$.consents.<CHANNEL>.<PURPOSE>`) and ignores one sent by a client.
+ */
+export interface HasConsentExpression {
+  hasConsent: {
+    channel: string;
+    purpose?: string;
+    path?: string;
+    defaultResult?: boolean;
+    actions?: ExpressionAction[];
+  };
+}
 /** Backend `IsChildMetadataExpression` — JSON type id `isChildMetadata`. */
 export interface IsChildMetadataExpression {
   isChildMetadata: {
@@ -400,7 +426,7 @@ export interface FunnelStageExpression {
 }
 
 /**
- * Expression — the recursive union of all 34 operator subtypes.
+ * Expression — the recursive union of all 35 operator subtypes.
  */
 export type Expression =
   | AndExpression
@@ -432,6 +458,7 @@ export type Expression =
   | IsMetadataTypeExpression
   | InMetadataGroupExpression
   | IsChildMetadataExpression
+  | HasConsentExpression
   | EventCountExpression
   | EventSumExpression
   | EventExistsExpression
@@ -714,6 +741,15 @@ function makeExpressionSchema(includeActions: boolean): z.ZodType<Expression> {
             ...actionsInclude,
           }),
         }),
+        z.object({
+          hasConsent: z.object({
+            channel: z.string().min(1),
+            purpose: z.string().min(1).optional(),
+            path: z.string().optional(),
+            defaultResult: z.boolean().optional(),
+            ...actionsInclude,
+          }),
+        }),
         // Event-window / aggregate (audience-only)
         z.object({
           eventCount: z.object({
@@ -772,7 +808,7 @@ export const expressionSchema: z.ZodType<Expression> = makeExpressionSchema(true
  * Condition-only Expression validator (no `actions`). A structural subset of
  * `expressionSchema` — every value it accepts is a valid `Expression` — used as
  * the structured-output target for NL → condition generation. Omitting the
- * 17-action union (inlined on all 34 operators) keeps the generated tool schema
+ * 17-action union (inlined on all 35 operators) keeps the generated tool schema
  * hundreds of times smaller than the full one, well within the model's context.
  */
 export const conditionExpressionSchema: z.ZodType<Expression> = makeExpressionSchema(false);

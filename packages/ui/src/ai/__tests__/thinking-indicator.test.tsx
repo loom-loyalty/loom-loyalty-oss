@@ -26,7 +26,7 @@ describe("LoomThinkingIndicator", () => {
   it("shows before the first assistant token", () => {
     threadState.messages = [user];
     render(<LoomThinkingIndicator />);
-    expect(screen.getByRole("status")).toHaveTextContent("Weave is thinking");
+    expect(screen.getByRole("status")).toHaveTextContent("Weave AI is thinking");
   });
 
   it("hides while the tool activity card is the only progress on screen", () => {

@@ -59,6 +59,7 @@ const eventType = z.strictObject({
   name: z.string().optional(),
   description: localized.optional(),
   dataModel: z.string().optional(),
+  synchronous: z.boolean().optional(),
 });
 
 const settings = z.record(z.string(), z.unknown());

@@ -1,0 +1,30 @@
+# An example overlay for the B2B2C archetype, with a made-up brand. A real prospect's overlay looks
+# like this one but lives in the private operations repository, never here: it carries the
+# prospect's name. An overlay changes display fields only (names, descriptions, images, Hub colors
+# and logo) on records the archetype already has; treadle refuses anything else and lists why.
+#   treadle plan -f config/archetypes/b2b2c/loom-loyalty-config.yaml --overlay overlay.example.yaml
+schema: loom-loyalty-overlay.v1
+name: Harborline Estate Planning (example)
+records:
+  programs:
+    partner-rewards:
+      name: Harborline Partner Circle
+    member-rewards:
+      name: Harborline Family Rewards
+  programCurrencies:
+    partner-points:
+      name: Circle Points
+    member-points:
+      name: Family Points
+  tiers:
+    partner-gold:
+      name: Gold Circle Partner
+    member-legacy:
+      name: Legacy Family
+  eventTypes:
+    plan.sold:
+      name: Estate plan sold through a partner
+hub:
+  theme:
+    primaryColor: "#1F4E5F"
+    logoUrl: https://example.com/harborline-logo.svg

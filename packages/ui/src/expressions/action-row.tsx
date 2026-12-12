@@ -19,6 +19,7 @@ import { IssueCurrencyActionComponent } from "./actions/issue-currency-action.js
 import { IssueCustomerExternalOfferActionComponent } from "./actions/issue-customer-external-offer-action.js";
 import { IssueTierActionComponent } from "./actions/issue-tier-action.js";
 import { MetadataTaggingActionComponent } from "./actions/metadata-tagging-action.js";
+import { NextBestOfferActionComponent } from "./actions/next-best-offer-action.js";
 import { RegisterTargetActionComponent } from "./actions/register-target-action.js";
 import { RemoveCustomerFromAudienceActionComponent } from "./actions/remove-customer-from-audience-action.js";
 import { SendNotificationActionComponent } from "./actions/send-notification-action.js";
@@ -223,6 +224,14 @@ function renderActionComponent(
           }
           disabled={disabled}
           presentation={presentation}
+        />
+      );
+    case "issueNextBestOffer":
+      return (
+        <NextBestOfferActionComponent
+          value={data as Parameters<typeof NextBestOfferActionComponent>[0]["value"]}
+          onChange={handleChange as Parameters<typeof NextBestOfferActionComponent>[0]["onChange"]}
+          disabled={disabled}
         />
       );
     default:

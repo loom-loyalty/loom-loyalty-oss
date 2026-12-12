@@ -18,6 +18,7 @@ import {
   useExpressionContext,
   type DataModelLike,
   type ExpressionSurfaceMode,
+  type IssueRecipientGroupType,
 } from "./expression-context.js";
 import { ExpressionNode } from "./expression-node.js";
 import {
@@ -73,6 +74,10 @@ export interface ExpressionBuilderProps {
   presentation?: ExpressionPresentation;
   /** Root-only: slot rendered beside each sentence-mode leaf (see `ExpressionContextValue`). */
   renderConditionAside?: (condition: Expression) => ReactNode;
+  /** Root-only: action types the picker leaves out (see `ExpressionContextValue`). */
+  hiddenActionTypes?: readonly string[];
+  /** Root-only: group types an issue action may pay (see `ExpressionContextValue`). */
+  issueRecipientGroupTypes?: readonly IssueRecipientGroupType[];
 }
 
 const MAX_DEPTH = 5;
@@ -110,6 +115,8 @@ export const ExpressionBuilder = memo(function ExpressionBuilder({
   isResolvingSchema,
   presentation = "card",
   renderConditionAside,
+  hiddenActionTypes,
+  issueRecipientGroupTypes,
 }: ExpressionBuilderProps): ReactNode {
   const resolvedCode = dataModelCode ?? eventTypeCode;
   // Explicit consumer `mode` is authoritative; the dataModelCode heuristic is only a
@@ -140,6 +147,8 @@ export const ExpressionBuilder = memo(function ExpressionBuilder({
         mode={resolvedMode}
         isResolvingSchema={isResolvingSchema}
         renderConditionAside={renderConditionAside}
+        hiddenActionTypes={hiddenActionTypes}
+        issueRecipientGroupTypes={issueRecipientGroupTypes}
       >
         <ExpressionBuilderContent {...contentProps} />
       </ExpressionContextProvider>

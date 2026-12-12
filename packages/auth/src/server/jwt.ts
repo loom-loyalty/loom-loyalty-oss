@@ -32,7 +32,8 @@ export function clearJWKSCache() {
 }
 
 /**
- * Verify and decode a WorkOS access token
+ * Verify and decode a WorkOS access token. RS256 only: WorkOS signs with RSA, and P-256 (ES256) was
+ * dropped after the NSA's Dec 2026 advisory on 256-bit curves. Never add HS* or "none".
  */
 export async function verifyAccessToken(token: string, clientId: string): Promise<WorkOSJWTClaims> {
   const jwks = getJWKS(clientId);
@@ -40,6 +41,7 @@ export async function verifyAccessToken(token: string, clientId: string): Promis
   const { payload } = await jwtVerify(token, jwks, {
     issuer: "https://api.workos.com/",
     audience: clientId,
+    algorithms: ["RS256"],
   });
 
   return payload as unknown as WorkOSJWTClaims;

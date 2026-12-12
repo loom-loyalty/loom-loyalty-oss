@@ -26,6 +26,12 @@ export { HomePrompt } from "./home-prompt";
 export { useInitialHandoffs } from "./initial-handoffs";
 export { MemoryCitation } from "./memory-citation";
 export { MemoryProposalCard } from "./memory-proposal-card";
+export {
+  MeasureBindingProposal,
+  type MeasureBinding,
+  type MeasureBindingCheck,
+  type MeasureBindingProposalProps,
+} from "./measure-binding-proposal";
 export { RecentThreads } from "./recent-threads";
 export { DEFAULT_CHAT_STARTERS } from "./starters";
 export { LoomThinkingIndicator } from "./thinking-indicator";

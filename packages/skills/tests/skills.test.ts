@@ -78,3 +78,74 @@ describe("listSkills", () => {
     );
   });
 });
+
+/**
+ * The Loom mechanics every skill must state the same way, so AI builders and
+ * Weave chat give the same answer (brief teach-weave-loom-rules). Engine
+ * sources: tier rank in CustomerTiersResponseModel, explicit awards in
+ * loom-loyalty-api's ExplicitAwardArchitectureTest, expiry types in
+ * IssueProgramCurrencyEventHandler and ProgramPendingExpiryServiceImpl.
+ */
+describe("Loom mechanics in the skills", () => {
+  const all = skillDirs.flatMap(markdownFiles).map((file) => ({
+    file: file.slice(SKILLS_DIR.length + 1),
+    text: readFileSync(file, "utf8"),
+  }));
+  const programDesign = readFileSync(
+    join(SKILLS_DIR, "loom-loyalty-program-design", "SKILL.md"),
+    "utf8"
+  );
+
+  it("never says rank 1 or a lower rank is the top tier", () => {
+    const wrong = all.filter(({ text }) =>
+      /rank 1 is the (top|highest)|lower rank (number )?is (the )?higher|lower numbers are higher/i.test(
+        text
+      )
+    );
+    expect(wrong.map(({ file }) => file)).toEqual([]);
+  });
+
+  it("says a higher rank is the higher tier", () => {
+    expect(programDesign).toMatch(/higher rank number is higher status/i);
+  });
+
+  it("says tiers come only from an explicit rule, never a threshold on the tier", () => {
+    expect(programDesign).toMatch(/never issues points, tiers or badges on its own/i);
+    expect(programDesign).toMatch(/never by a threshold set on the tier/i);
+  });
+
+  /** A line that calls rolling period "after earning" without saying inactivity. */
+  const rollingAsAfterEarning = (line: string) =>
+    /rolling[ _]period/i.test(line) &&
+    /after (it was |they('re| are) |being )?earn(ed|ing)|each (award|earning|balance)/i.test(
+      line
+    ) &&
+    !/inactiv|last activity|no activity/i.test(line);
+
+  it("flags rolling period described as expiry after earning", () => {
+    expect(
+      rollingAsAfterEarning(
+        "| Rolling period | Each balance expires a set time after it was earned |"
+      )
+    ).toBe(true);
+    expect(
+      rollingAsAfterEarning("ROLLING_PERIOD: points expire 12 months after they're earned")
+    ).toBe(true);
+    expect(
+      rollingAsAfterEarning("Rolling period expires the whole balance after the last activity")
+    ).toBe(false);
+  });
+
+  it("maps expiry after earning to fixed period and inactivity to rolling period", () => {
+    expect(all.length).toBeGreaterThan(0);
+    expect(programDesign).toMatch(/"12 months after earning" is fixed period/i);
+    expect(programDesign).toMatch(/"12 months of inactivity" is rolling period/i);
+    const wrong = all.flatMap(({ file, text }) =>
+      text
+        .split("\n")
+        .filter(rollingAsAfterEarning)
+        .map((line) => `${file}: ${line.trim()}`)
+    );
+    expect(wrong).toEqual([]);
+  });
+});

@@ -23,11 +23,11 @@ For a partner offer, set externalOfferId to the partner's own offer id.
 
 ## Who and how often
 
-| Field               | Ask                                   | Notes                                                            |
-| ------------------- | ------------------------------------- | ---------------------------------------------------------------- |
-| customerAudienceId  | Who can get it?                       | From `list_customer_audiences`; omit for everyone in the program |
-| maxOfferUses        | How many times can one member use it? | Whole number, 1 or more                                          |
-| maxOfferRedemptions | How many redemptions in total?        | Whole number, 1 or more                                          |
+| Field               | Ask                                    | Notes                                                                                         |
+| ------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------- |
+| customerAudienceId  | Who can get it?                        | From `list_customer_audiences`; omit for everyone in the program                              |
+| maxOfferUses        | How many times can one coupon be used? | Whole number, 1 or more; defaults to 1                                                        |
+| maxOfferRedemptions | How many times can one member get it?  | Whole number; 0 = unlimited. Omitted means 1, so send 0 for a repeat reward like a punch card |
 
 ## When
 

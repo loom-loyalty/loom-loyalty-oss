@@ -35,6 +35,8 @@ export interface Customer {
   enrollmentDateTime: string;
   createdAt: string;
   lastActivityDateTime?: string;
+  /** Stored language subtag (`en`, `es`); unset or unsupported reads as English. */
+  preferredLanguage?: string;
 }
 
 export interface CustomerIdentity {
@@ -352,6 +354,7 @@ const EVENT_TYPE_DISPLAY_NAMES: Record<string, string> = {
   cancelCustomerCoupon: "Cancel Coupon",
   issueCustomerBadge: "Issue Badge",
   issueCustomerTier: "Issue Tier",
+  issueNextBestOffer: "Issue Next Best Offer",
 };
 
 /**
@@ -413,6 +416,8 @@ export interface EntityNameMap {
   programs: Map<string, string>; // programId → program name
   targets: Map<string, string>; // targetId → target name
   eventRules: Map<string, string>; // eventRuleId → event rule name
+  /** offerId → offer name, for a Next Best Offer winner. Optional: callers that don't resolve offers omit it. */
+  offers?: Map<string, string>;
 }
 
 // ─── Composite Data Shape ───────────────────────────────────────────────────

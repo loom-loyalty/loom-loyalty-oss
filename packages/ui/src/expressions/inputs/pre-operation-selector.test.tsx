@@ -2,8 +2,20 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { ExpressionContextProvider, type DataModelLike } from "../expression-context";
 import type { PreOperation } from "../types";
 import { PreOperationSelector } from "./pre-operation-selector";
+
+vi.mock("../expression-modal.js", () => ({
+  useExpressionPathValidation: () => ({ reportPathError: vi.fn(), reportFieldName: vi.fn() }),
+}));
+
+const PURCHASE_MODEL: DataModelLike = {
+  elements: [
+    { outputAttribute: "basePoints", name: "Base points", typeReference: "NUMBER" },
+    { outputAttribute: "bonusMultiplier", name: "Bonus multiplier", typeReference: "NUMBER" },
+  ],
+};
 
 // Radix Select relies on pointer-capture + scrollIntoView, which jsdom lacks.
 beforeAll(() => {
@@ -24,6 +36,87 @@ describe("PreOperationSelector round-trip (backend field names)", () => {
 
     fireEvent.change(operand, { target: { value: "5" } });
     expect(onChange).toHaveBeenCalledWith({ multiply: { operand: 5 } });
+  });
+
+  it("shows an operandPath pre-op in the sentence-style field picker and picks a field (api#3282)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const value = { multiply: { operandPath: "$.eventData.bonusMultiplier" } } as PreOperation;
+    render(
+      <ExpressionContextProvider
+        mode="event"
+        dataModelCode="PURCHASE"
+        fetchDataModel={() => Promise.resolve(PURCHASE_MODEL)}
+      >
+        <PreOperationSelector value={value} onChange={onChange} />
+      </ExpressionContextProvider>
+    );
+
+    expect(screen.queryByLabelText("Operation operand")).toBeNull();
+    // No label above it: the picker sits inline on the row as a pill.
+    expect(screen.queryByText("Field")).toBeNull();
+    const pill = await screen.findByRole("button", {
+      name: "Field: Event Data › Bonus multiplier. Click to change.",
+    });
+
+    await user.click(pill);
+    await user.click(await screen.findByRole("option", { name: /Base points/ }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      multiply: { operandPath: "$.eventData.basePoints" },
+    });
+  });
+
+  it("switching the operand source keeps only one of operand and operandPath", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const value = { multiply: { operand: 2 } } as PreOperation;
+    render(<PreOperationSelector value={value} onChange={onChange} />);
+
+    await user.click(screen.getByLabelText("Operand source"));
+    await user.click(await screen.findByRole("option", { name: "a field" }));
+    expect(onChange).toHaveBeenLastCalledWith({ multiply: { operandPath: "" } });
+  });
+
+  it("offers no field operand in an audience (customer) editor, where segments can't use one", () => {
+    render(
+      <ExpressionContextProvider mode="customer" dataModelCode="CUSTOMER">
+        <PreOperationSelector
+          value={{ multiply: { operand: 2 } } as PreOperation}
+          onChange={vi.fn()}
+        />
+      </ExpressionContextProvider>
+    );
+
+    expect(screen.queryByLabelText("Operand source")).toBeNull();
+    expect(screen.getByLabelText("Operation operand")).toHaveValue(2);
+  });
+
+  it("still shows an existing field operand in a customer editor so it can be switched back", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <ExpressionContextProvider mode="customer" dataModelCode="CUSTOMER">
+        <PreOperationSelector
+          value={{ multiply: { operandPath: "$.bonusMultiplier" } } as PreOperation}
+          onChange={onChange}
+        />
+      </ExpressionContextProvider>
+    );
+
+    await user.click(screen.getByLabelText("Operand source"));
+    await user.click(await screen.findByRole("option", { name: "a number" }));
+    expect(onChange).toHaveBeenLastCalledWith({ multiply: { operand: 1 } });
+  });
+
+  it("switching back to a number drops operandPath", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const value = { multiply: { operandPath: "$.eventData.bonusMultiplier" } } as PreOperation;
+    render(<PreOperationSelector value={value} onChange={onChange} />);
+
+    await user.click(screen.getByLabelText("Operand source"));
+    await user.click(await screen.findByRole("option", { name: "a number" }));
+    expect(onChange).toHaveBeenLastCalledWith({ multiply: { operand: 1 } });
   });
 
   it("subString reads/emits `beginIndex`/`endIndex` under the `subString` key", () => {

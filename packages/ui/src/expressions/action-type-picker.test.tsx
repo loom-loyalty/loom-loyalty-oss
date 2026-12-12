@@ -15,3 +15,28 @@ describe("ActionTypePicker", () => {
     expect(screen.getByText("Send Notification")).toBeInTheDocument();
   });
 });
+
+describe("ActionTypePicker hidden action types", () => {
+  async function openPicker(hidden?: readonly string[]) {
+    const { ExpressionContextProvider } = await import("./expression-context");
+    const user = userEvent.setup();
+    render(
+      <ExpressionContextProvider hiddenActionTypes={hidden}>
+        <ActionTypePicker onSelect={vi.fn()} />
+      </ExpressionContextProvider>
+    );
+    await user.click(screen.getByRole("button", { name: "Add action" }));
+  }
+
+  it("offers Issue Next Best Offer when nothing is hidden", async () => {
+    await openPicker();
+    expect(screen.getByText("Issue Next Best Offer")).toBeInTheDocument();
+  });
+
+  it("leaves out a hidden action, and the category it empties", async () => {
+    await openPicker(["issueNextBestOffer"]);
+    expect(screen.queryByText("Issue Next Best Offer")).not.toBeInTheDocument();
+    expect(screen.queryByText("Personalization")).not.toBeInTheDocument();
+    expect(screen.getByText("Send Notification")).toBeInTheDocument();
+  });
+});

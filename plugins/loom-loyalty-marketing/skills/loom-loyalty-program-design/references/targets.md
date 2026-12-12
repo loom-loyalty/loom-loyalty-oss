@@ -30,7 +30,7 @@ Milestone and X of Y are built from other targets, so create the step targets fi
 
 - **Target value**: the number to reach. What one step adds depends on how the target is referenced (see below): one per occurrence, or the currency amount issued.
 - **Capping target**: the counter is a limit, not a goal. When it is reached, it stops the rule or trims the currency (see below). A non-capping counter only tracks progress.
-- **Cycles**: repeat the counter over periods, such as monthly. `numberOfCycles` is how many periods. `numberOfCyclesToAchieve` is how many must be hit, which cannot exceed the number of cycles. `cyclesMustBeConsecutive` requires them in a row. `carryOverToNextCycle` carries any excess into the next period. `cycleDurationPeriod` sets the length of each period.
+- **Cycles**: repeat the counter over periods, such as monthly. With the `CUSTOMER` time zone, a daily cycle resets at the member's own local midnight, read from the UTC offset on each event's `eventDateTime`; an event stamped in UTC (`Z`) makes the day follow UTC, so send the member's own offset. `numberOfCycles` is how many periods. `numberOfCyclesToAchieve` is how many must be hit, which cannot exceed the number of cycles. `cyclesMustBeConsecutive` requires them in a row. `carryOverToNextCycle` carries any excess into the next period. `cycleDurationPeriod` sets the length of each period.
 - **Growth**: change the goal each cycle with an operator (add, subtract, multiply, divide), an operand, and an algorithm that sets the base the operator applies to. The only algorithm today is `MIN_LAST_CYCLE`.
 
 ## How a rule uses a target
@@ -51,6 +51,7 @@ An event rule has four target slots. A flow step has the same caps, apart from t
 - **Buy 5, get 1.** A non-capping counter with value 5 and `reregisterOnAchievement`. Rule A counts each purchase as an occurrence target. Rule B rewards when `targetCompleted` is true for that target. Keep counting and rewarding as two separate rules.
 - **At most 3 bonuses a month.** A capping counter with value 3 on monthly cycles, set as an occurrence target on the bonus rule. The fourth event that month does not fire the rule.
 - **At most 1,000 bonus points a month.** A capping counter with value 1,000 on monthly cycles, set as a currency target on the rule for that currency. An award that would cross the cap is trimmed.
+- **At most 500 points a day per product category.** One capping counter per category (drinks, food, merch), each pinned to its category with `metadataTypeCode` and `metadataCode`, and one earning rule whose issue action names the purchase's category (`metadataTypeCodeValue: category`, `metadataCodePath: $.eventData.category`) and lists every category's cap as a currency target. Each award counts toward and is trimmed by its own category's cap only. A purchase with no category, or a code no cap covers (codes match exactly, case included), fails the whole event (`EVENT_AWARD_METADATA_NOT_CAPPED`, not retried), so every event must carry a valid category. An award that names no metadata type is trimmed by every listed cap, as before.
 - **Spend to reach a tier.** A non-capping currency target over the qualifying window, plus a rule that issues the tier once it is achieved. See [tiers and currencies](tiers-and-currencies.md).
 - **A challenge with steps.** Completion targets for each step, then a milestone (in order) or an X of Y (any N) over them. List the step targets as occurrence targets on the rules that complete them, and make the milestone or X of Y the promotion target so members see their progress.
 
@@ -60,4 +61,4 @@ An event rule has four target slots. A flow step has the same caps, apart from t
 - Does every capping target sit on a rule that issues the capped currency, or fires the capped occurrence?
 - Do cycles and the duration period line up with the business period (calendar month, rolling 30 days)?
 - Will customers be registered? Either `registerTarget` stays on, or something else registers them. Otherwise nothing counts when `requiresRegistration` is set.
-- Backtest the rule to see how the caps would have applied to past events.
+- Backtest the rule to see how the caps would have applied to past events (not possible for a rule that reads an operand from a field with `operandPath`).
