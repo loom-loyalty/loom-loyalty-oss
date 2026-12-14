@@ -1,6 +1,6 @@
 {
   "name": "@loom-loyalty/seed-engine",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": false,
   "license": "Apache-2.0",
   "description": "Seed a demo organization from a story: personas and dated events, sent in order through the Platform API, idempotent and resumable",
@@ -19,6 +19,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./manifest": {
+      "types": "./dist/manifest/index.d.ts",
+      "import": "./dist/manifest/index.js"
     }
   },
   "files": [
@@ -34,7 +38,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@loom-loyalty/config": "workspace:*",

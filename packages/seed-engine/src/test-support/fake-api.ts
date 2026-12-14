@@ -1,4 +1,6 @@
 import { SeedHttpError, type SeedApi, type SeedRecord, type SubmittedEvent } from "../api.js";
+import type { DemoCheckApi } from "../check.js";
+import type { Persona } from "../story.js";
 
 interface FakeEvent {
   eventId: string;
@@ -13,7 +15,9 @@ interface FakeEvent {
  * An in-memory platform: customers by external id, events keyed like the Idempotency-Key (a resubmit
  * is a duplicate), events that stay QUEUED until read once, and a 429 on the first `throttle` calls.
  */
-export class FakeSeedApi implements SeedApi {
+export class FakeSeedApi implements SeedApi, DemoCheckApi {
+  /** What the analytics metric answers: a total, or null when analytics can't be read. */
+  metric: number | null = 0;
   tier = "DEMO";
   code = "demo-sample";
   throttle = 0;
@@ -160,5 +164,16 @@ export class FakeSeedApi implements SeedApi {
     // Like the platform: target progress moves with the event, points post a moment later.
     const balance = sum(this.events.slice(0, this.postedUpTo));
     return { balance, target: { current: sum(this.events), goal: 2000, label: "Gold" } };
+  }
+
+  async hasContacts(customerId: string, persona: Persona): Promise<boolean> {
+    const held = this.contacts.get(customerId);
+    return (
+      held?.email?.toLowerCase() === persona.email.toLowerCase() && held?.phone === persona.phone
+    );
+  }
+
+  async metricTotal(): Promise<number | null> {
+    return this.metric;
   }
 }

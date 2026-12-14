@@ -1,7 +1,7 @@
-import { SeedHttpError } from "@loom-loyalty/seed-engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PlatformSeedApi } from "../../src/api/seed-api.js";
+import { SeedHttpError } from "./api.js";
+import { PlatformSeedApi } from "./platform-api.js";
 
 interface Call {
   method: string;
@@ -332,5 +332,149 @@ describe("PlatformSeedApi", () => {
       ["/metadata-types", { category: "METADATA", code: "DEMO_SEED", name: "Demo seed" }],
       ["/metadata", { typeCode: "DEMO_SEED", code: "story--next", name: "next" }],
     ]);
+  });
+});
+
+describe("PlatformSeedApi.installManifest", () => {
+  const plan = (conflicted: boolean, applied = false) => ({
+    dryRun: !applied,
+    applied,
+    conflicted,
+    packages: [
+      { packageCode: "b2b2c", records: [{ kind: "TIER", code: "gold", action: "CREATE" }] },
+    ],
+  });
+
+  it("sends the manifest inline and returns the plan", async () => {
+    const calls = fakeFetch([["POST /package-installations", 200, plan(false)]]);
+    const result = await api().installManifest({
+      code: "b2b2c",
+      manifest: { code: "b2b2c" },
+      dryRun: true,
+    });
+    expect(result.packages[0]!.records[0]!.action).toBe("CREATE");
+    expect(calls[0]!.body).toEqual({ code: "b2b2c", manifest: { code: "b2b2c" }, dryRun: true });
+  });
+
+  it("returns a conflicted plan (409 with the plan) instead of throwing", async () => {
+    fakeFetch([["POST /package-installations", 409, plan(true)]]);
+    const result = await api().installManifest({ code: "b2b2c", manifest: {}, dryRun: true });
+    expect(result.conflicted).toBe(true);
+  });
+
+  it("throws on any other refusal, with the status", async () => {
+    fakeFetch([["POST /package-installations", 403, null]]);
+    await expect(
+      api().installManifest({ code: "b2b2c", manifest: {}, dryRun: false })
+    ).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe("PlatformSeedApi demo check reads", () => {
+  const persona = {
+    key: "ana",
+    firstName: "Ana",
+    lastName: "Diaz",
+    email: "ana@example.com",
+    phone: "+15555550101",
+  };
+
+  it("has contacts only when both the email and the phone are on the customer", async () => {
+    fakeFetch([
+      ["GET /customers/c1/email-addresses", 200, [{ emailAddress: "ANA@example.com" }]],
+      ["GET /customers/c1/phone-numbers", 200, []],
+    ]);
+    expect(await api().hasContacts("c1", persona)).toBe(false);
+    vi.unstubAllGlobals();
+    fakeFetch([
+      ["GET /customers/c1/email-addresses", 200, [{ emailAddress: "ANA@example.com" }]],
+      ["GET /customers/c1/phone-numbers", 200, [{ number: "+15555550101" }]],
+    ]);
+    expect(await api().hasContacts("c1", persona)).toBe(true);
+  });
+
+  it("sums a metric's series, and reads a refusal as null rather than throwing", async () => {
+    const calls = fakeFetch([
+      [
+        "GET /organization-metrics/by-code/customer.created.total/data",
+        200,
+        { code: "customer.created.total", series: [{ values: [{ value: 3 }, { value: 9 }] }] },
+      ],
+    ]);
+    expect(
+      await api().metricTotal(
+        "customer.created.total",
+        "2026-10-01T00:00:00Z",
+        "2026-12-01T00:00:00Z"
+      )
+    ).toBe(12);
+    expect(calls[0]!.url).toContain("startDateTime=2026-10-01T00%3A00%3A00Z");
+    vi.unstubAllGlobals();
+    fakeFetch([]);
+    expect(await api().metricTotal("customer.created.total", "a", "b")).toBeNull();
+  });
+  describe("revokeOwnKey (api#3437)", () => {
+    const own = (over: Record<string, unknown> = {}) => ({
+      m2mClientId: "m2m-own",
+      clientId: "llk_key",
+      ...over,
+    });
+
+    it("finds its own client by the key's public id and deletes it", async () => {
+      const calls = fakeFetch([
+        [
+          "GET /clients",
+          200,
+          { content: [own({ m2mClientId: "m2m-other", clientId: "llk_other" }), own()] },
+        ],
+        ["DELETE /clients/m2m-own", 200, null],
+      ]);
+      await expect(api().revokeOwnKey()).resolves.toBe("revoked");
+      expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+        "GET /clients?page=0&size=100",
+        "DELETE /clients/m2m-own",
+      ]);
+    });
+
+    it("never deletes another client, and throws when it can't find its own", async () => {
+      const calls = fakeFetch([
+        [
+          "GET /clients",
+          200,
+          { content: [own({ m2mClientId: "m2m-other", clientId: "llk_other" })] },
+        ],
+      ]);
+      await expect(api().revokeOwnKey()).rejects.toThrow(/own client/);
+      expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    });
+
+    it("reads a key that no longer authenticates, or a client already deleted, as gone", async () => {
+      fakeFetch([["GET /clients", 401, null]]);
+      await expect(api().revokeOwnKey()).resolves.toBe("gone");
+      fakeFetch([
+        ["GET /clients", 200, { content: [own()] }],
+        ["DELETE /clients/m2m-own", 404, null],
+      ]);
+      await expect(api().revokeOwnKey()).resolves.toBe("gone");
+    });
+
+    it("throws on any other refusal, without the key's secret in the message", async () => {
+      fakeFetch([
+        ["GET /clients", 200, { content: [own()] }],
+        ["DELETE /clients/m2m-own", 403, null],
+      ]);
+      const error = await api()
+        .revokeOwnKey()
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(SeedHttpError);
+      expect(String((error as Error).message)).not.toContain("secret");
+    });
+
+    it("refuses a token that isn't an API key, before calling the Platform", async () => {
+      const calls = fakeFetch([]);
+      const bearer = new PlatformSeedApi({ baseUrl: "https://api.example.com", token: "eyJ.jwt" });
+      await expect(bearer.revokeOwnKey()).rejects.toThrow(/not an API key/);
+      expect(calls).toHaveLength(0);
+    });
   });
 });

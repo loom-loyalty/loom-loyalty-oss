@@ -10,6 +10,9 @@ import type { SegmentExpressionHistory } from "@loom-loyalty/sdk";
 import { Edit, ExternalLink, PlayCircle, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import type { FormFieldError } from "../../../forms/field-errors.js";
+import { FormErrorBanner } from "../../../forms/form-error-banner.js";
+import type { FormSheetError } from "../../../forms/form-sheet.js";
 import { Badge } from "../../../primitives/badge.js";
 import { Button } from "../../../primitives/button.js";
 import { AudienceStatusIndicator } from "./audience-status-indicator.js";
@@ -62,8 +65,13 @@ export interface AudienceDetailProps {
   canDelete?: boolean;
   /** True while the publish mutation is in flight */
   isPublishing?: boolean;
-  /** Inline error for the publish action (rendered above the action buttons) */
-  publishError?: string | null;
+  /**
+   * Inline error for the publish action (rendered above the action buttons). A described error
+   * also shows its support reference and any app action for its code (FormErrorActionProvider).
+   */
+  publishError?: FormSheetError | null;
+  /** Server field reasons for a failed publish; the sheet has no fields, so they list with the error. */
+  publishFieldErrors?: readonly FormFieldError[];
   /**
    * Prior expression versions for a segment (`GET
    * /customer-audiences/{id}/versions`). Unlike DataModel's version history,
@@ -88,6 +96,7 @@ export function AudienceDetail({
   canDelete = true,
   isPublishing = false,
   publishError,
+  publishFieldErrors,
   versionHistory = [],
 }: AudienceDetailProps): ReactNode {
   const description = extractLocalizedString(audience.description);
@@ -236,9 +245,11 @@ export function AudienceDetail({
       )}
 
       {publishError && (
-        <div className="border-destructive/30 bg-destructive/5 rounded-lg border p-3" role="alert">
-          <p className="text-destructive text-sm">{publishError}</p>
-        </div>
+        <FormErrorBanner
+          error={publishError}
+          fieldErrors={publishFieldErrors}
+          className="border-destructive/30 bg-destructive/5 rounded-lg border p-3"
+        />
       )}
 
       {/* Action Buttons */}

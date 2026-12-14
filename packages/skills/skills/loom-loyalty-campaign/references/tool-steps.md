@@ -12,7 +12,7 @@ The tool-by-tool detail behind the campaign workflow. Every write tool here crea
 | Audience size                           | `get_customer_audience_count`                              |
 | Existing rules                          | `list_event_rules`, `get_event_rule_by_code`               |
 | Existing flows                          | `list_flows`, `get_flow_by_code`                           |
-| Event types a rule or flow can react to | `list_event_types`, `get_event_type_by_code`               |
+| Event types a rule or flow can react to | `list_event_type_configurations`, `get_event_type_by_code` |
 | Target environments                     | `list_environments`                                        |
 
 ## Audience

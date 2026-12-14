@@ -35,9 +35,10 @@ import {
 } from "../primitives/sheet";
 import { useReadOnly } from "../shell/read-only";
 import { FieldErrorsProvider, type FormFieldError } from "./field-errors";
+import { useFormErrorAction } from "./form-error-action";
 
 /** A form-level error: plain text, or a described error carrying a support reference. */
-export type FormSheetError = string | { message: string; requestId?: string };
+export type FormSheetError = string | { message: string; requestId?: string; code?: string };
 
 const NO_FIELD_ERRORS: readonly FormFieldError[] = [];
 const NO_FIELDS: ReadonlySet<string> = new Set();
@@ -183,6 +184,7 @@ export function FormSheet({
   );
   const errorMessage = typeof error === "string" ? error : error?.message;
   const requestId = typeof error === "object" && error !== null ? error.requestId : undefined;
+  const errorAction = useFormErrorAction(error);
   // Wrap onSubmit to prevent event bubbling when FormSheet is nested inside another form.
   // Also gate on isSubmitting/submitDisabled so Enter keypress matches the button's click behavior —
   // otherwise browsers can implicit-submit around the disabled button.
@@ -233,6 +235,7 @@ export function FormSheet({
                 {(errorMessage || unmatchedFieldErrors.length > 0) && (
                   <div className="text-destructive" role="alert" aria-live="polite">
                     {errorMessage && <p>{errorMessage}</p>}
+                    {errorMessage && errorAction && <div>{errorAction}</div>}
                     {unmatchedFieldErrors.map((e) => (
                       <p key={e.field}>{e.message}</p>
                     ))}
