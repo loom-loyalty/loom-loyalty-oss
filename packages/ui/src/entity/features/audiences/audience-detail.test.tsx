@@ -89,6 +89,22 @@ describe("AudienceDetail — Publish action", () => {
     expect(button).toBeDisabled();
   });
 
+  it("lists the server's field reasons with a publish error", () => {
+    render(
+      <AudienceDetail
+        audience={segment()}
+        onPublish={vi.fn()}
+        publishError={{ message: "The segment can't be published." }}
+        publishFieldErrors={[
+          { field: "expression", message: "Expression references an unknown field." },
+        ]}
+        canEdit
+        canDelete
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Expression references an unknown field.");
+  });
+
   it("renders a dismissible-style inline error banner when publishError is set", () => {
     render(
       <AudienceDetail

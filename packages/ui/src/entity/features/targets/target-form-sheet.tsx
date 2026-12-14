@@ -85,6 +85,7 @@ import {
   cycleWindowError,
   CycleWindowFields,
 } from "./cycle-window-fields.js";
+import { NearGoalFields, nearGoalPayload } from "./near-goal-fields.js";
 import {
   GROWTH_ALGORITHM_OPTIONS,
   GROWTH_OPERATOR_OPTIONS,
@@ -92,6 +93,8 @@ import {
   TARGET_TYPE_LABELS,
   TARGET_TYPE_OPTIONS,
   type CycleWindow,
+  type NearGoalSetting,
+  type NearGoalType,
   type TargetCreatePreset,
   type TargetFormSheetProps,
 } from "./types.js";
@@ -251,7 +254,7 @@ export function TargetFormSheet({
   const initialType = initialData ? (initialData as unknown as { type: string }).type : "";
   const [name, setName] = useState(initialData?.name ?? initialPreset?.name ?? "");
   const [programIds, setProgramIds] = useState<string[]>(
-    initialData?.programIds ?? (isCompact ? (defaultProgramIds ?? []) : [])
+    initialData?.programIds ?? defaultProgramIds ?? []
   );
   const [description, setDescription] = useState<LocalizedString>(
     () => getLocalizedDescription(initialData?.description) ?? {}
@@ -303,6 +306,10 @@ export function TargetFormSheet({
     initCounter?.growthTargetOperand
   );
   const [growthAlgorithm, setGrowthAlgorithm] = useState(initCounter?.growthTargetAlgorithm ?? "");
+  const [nearGoal, setNearGoal] = useState<NearGoalSetting>(() => ({
+    type: (initCounter?.nearGoalType as NearGoalType | undefined) ?? "",
+    value: initCounter?.nearGoalValue ?? undefined,
+  }));
 
   // Milestone state
   const [milestoneTypeCode, setMilestoneTypeCode] = useState(
@@ -477,6 +484,10 @@ export function TargetFormSheet({
     setGrowthOperator(counter?.growthTargetOperator ?? "");
     setGrowthOperand(counter?.growthTargetOperand);
     setGrowthAlgorithm(counter?.growthTargetAlgorithm ?? "");
+    setNearGoal({
+      type: (counter?.nearGoalType as NearGoalType | undefined) ?? "",
+      value: counter?.nearGoalValue ?? undefined,
+    });
     setMilestoneTypeCode(getInitialTypeCode(data, "MILESTONE"));
     setMilestoneTypeIsSuggested(false);
     setMilestoneItems(
@@ -509,7 +520,7 @@ export function TargetFormSheet({
   const resetForm = () => {
     setFormError(null);
     setName(initialData?.name ?? "");
-    setProgramIds(initialData?.programIds ?? []);
+    setProgramIds(initialData?.programIds ?? defaultProgramIds ?? []);
     setDescription(getLocalizedDescription(initialData?.description) ?? {});
     setTargetType(initialType);
     setScope((initialData as unknown as { scope: string } | undefined)?.scope ?? "GLOBAL");
@@ -655,6 +666,26 @@ export function TargetFormSheet({
         }
       }
 
+      // A nudge type with no amount would save as no nudge and clear the one the target had.
+      if (targetType === "COUNTER" && !cappingTarget && nearGoal.type && nearGoal.value == null) {
+        setFormError(
+          nearGoal.type === "PERCENT_REACHED"
+            ? "Enter the percent reached that triggers the nudge, or choose Don't nudge."
+            : "Enter the amount left that triggers the nudge, or choose Don't nudge."
+        );
+        return;
+      }
+      if (targetType === "COUNTER" && !cappingTarget && nearGoal.type && nearGoal.value != null) {
+        if (nearGoal.value <= 0) {
+          setFormError("The nudge amount must be more than 0.");
+          return;
+        }
+        if (nearGoal.type === "PERCENT_REACHED" && nearGoal.value >= 100) {
+          setFormError("The nudge percent must be below 100.");
+          return;
+        }
+      }
+
       // Active window validation. A loaded value the owner never touched is saved back as is.
       if (durationPeriod !== initialData?.durationPeriod) {
         const activeError = activeWindowError(durationPeriod);
@@ -752,6 +783,8 @@ export function TargetFormSheet({
               counterTargetTypeCode: counterCode,
               ...(targetValue != null ? { targetValue } : {}),
               ...(cappingTarget ? { cappingTarget: true } : {}),
+              // A capping target has no goal to be close to, so it never sends a nudge setting.
+              ...(cappingTarget ? {} : nearGoalPayload(nearGoal)),
             };
             if (cyclesOpen && numberOfCycles) {
               counterPayload.numberOfCycles = numberOfCycles;
@@ -843,6 +876,7 @@ export function TargetFormSheet({
       growthOperator,
       growthOperand,
       growthAlgorithm,
+      nearGoal,
       milestoneTypeCode,
       milestoneTypeIsSuggested,
       milestoneItems,
@@ -1129,6 +1163,8 @@ export function TargetFormSheet({
               onGrowthOperandChange={setGrowthOperand}
               growthAlgorithm={growthAlgorithm}
               onGrowthAlgorithmChange={setGrowthAlgorithm}
+              nearGoal={nearGoal}
+              onNearGoalChange={setNearGoal}
               disabled={isSubmitting}
             />
           )}
@@ -1259,6 +1295,8 @@ interface CounterFieldsProps {
   onGrowthOperandChange: (v: number | undefined) => void;
   growthAlgorithm: string;
   onGrowthAlgorithmChange: (v: string) => void;
+  nearGoal: NearGoalSetting;
+  onNearGoalChange: (v: NearGoalSetting) => void;
   disabled: boolean;
 }
 
@@ -1290,6 +1328,8 @@ function CounterFields({
   onGrowthOperandChange,
   growthAlgorithm,
   onGrowthAlgorithmChange,
+  nearGoal,
+  onNearGoalChange,
   disabled,
 }: CounterFieldsProps): ReactNode {
   return (
@@ -1353,6 +1393,16 @@ function CounterFields({
         </Label>
       </div>
       <p className="text-muted-foreground -mt-2 text-xs">Acts as a limit rather than a goal.</p>
+
+      {/* Near goal: a limit has no goal to be close to. */}
+      {!cappingTarget && (
+        <NearGoalFields
+          value={nearGoal}
+          onChange={onNearGoalChange}
+          targetValue={targetValue}
+          disabled={disabled}
+        />
+      )}
 
       {/* Cycles - Collapsible */}
       <CollapsibleSection

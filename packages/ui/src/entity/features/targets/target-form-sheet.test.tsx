@@ -196,6 +196,11 @@ describe("[audit] L1 Direction A — TargetFormSheet base field widgets", () => 
     expect(probe).not.toBeNull();
   });
 
+  it("starts a full create in the given default programs", () => {
+    renderSheet({ defaultProgramIds: ["prog_a"] });
+    expect((screen.getByLabelText(/Programs/i) as HTMLInputElement).value).toBe("prog_a");
+  });
+
   it("renders description via LocalizedStringInput with associated label (WCAG 1.3.1)", () => {
     renderSheet();
     // LocalizedStringInput forwards the id to its active locale input. A
@@ -480,6 +485,68 @@ describe("[audit] L3 — TargetFormSheet behavior", () => {
       targetValue: 500,
       cappingTarget: true,
     });
+  });
+
+  it("keeps a counter's nudge setting on save, and sends none for a capping target", async () => {
+    const withNudge = {
+      ...counterInitial,
+      nearGoalType: "AMOUNT_REMAINING",
+      nearGoalValue: 80,
+    } as unknown as NonNullable<TargetFormSheetProps["initialData"]>;
+    const { onSubmit } = renderSheet({ mode: "edit", initialData: withNudge });
+    expect(document.querySelector("#near-goal-value")).toHaveValue(80);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Save Changes$/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({
+      nearGoalType: "AMOUNT_REMAINING",
+      nearGoalValue: 80,
+    });
+
+    fireEvent.click(document.querySelector("#capping-target") as HTMLElement);
+    expect(document.querySelector("#near-goal-type")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Save Changes$/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(onSubmit.mock.calls[1]?.[0]).not.toHaveProperty("nearGoalType");
+  });
+
+  it("refuses a nudge type with no amount instead of saving it as no nudge", async () => {
+    const withNudge = {
+      ...counterInitial,
+      nearGoalType: "AMOUNT_REMAINING",
+      nearGoalValue: 80,
+    } as unknown as NonNullable<TargetFormSheetProps["initialData"]>;
+    const { onSubmit } = renderSheet({ mode: "edit", initialData: withNudge });
+    fireEvent.change(document.querySelector("#near-goal-value") as HTMLInputElement, {
+      target: { value: "" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Save Changes$/i }));
+
+    expect(
+      await screen.findByText(/Enter the amount left that triggers the nudge/i)
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("accepts a fractional nudge and refuses a percent of 100", async () => {
+    const withNudge = {
+      ...counterInitial,
+      nearGoalType: "PERCENT_REACHED",
+      nearGoalValue: 99.5,
+    } as unknown as NonNullable<TargetFormSheetProps["initialData"]>;
+    const { onSubmit } = renderSheet({ mode: "edit", initialData: withNudge });
+    expect(document.querySelector("#near-goal-value")).toHaveAttribute("step", "any");
+    fireEvent.click(screen.getByRole("button", { name: /^Save Changes$/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ nearGoalValue: 99.5 });
+
+    fireEvent.change(document.querySelector("#near-goal-value") as HTMLInputElement, {
+      target: { value: "100" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Save Changes$/i }));
+    expect(await screen.findByText(/The nudge percent must be below 100/i)).toBeInTheDocument();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
   it("submits a MILESTONE payload with milestoneTargetTypeCode + items (≥2 steps)", async () => {

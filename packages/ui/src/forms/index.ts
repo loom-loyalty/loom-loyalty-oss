@@ -53,6 +53,13 @@ export {
   type FormFieldError,
   type WithFieldErrorProps,
 } from "./field-errors";
+export {
+  FormErrorActionProvider,
+  useFormErrorAction,
+  type FormErrorActionInput,
+  type FormErrorActionProviderProps,
+  type FormErrorActionResolver,
+} from "./form-error-action";
 export { FormErrorBanner, type FormErrorBannerProps } from "./form-error-banner";
 export { FormSheet, type FormSheetError, type FormSheetProps } from "./form-sheet";
 

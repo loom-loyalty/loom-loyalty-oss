@@ -9,12 +9,27 @@
  * Purely presentational — all state is managed by the consumer via
  * controlled props.
  *
+ * Single-box mode: pass `query` and `onQueryChange` to lead with one search
+ * box ("name, email or phone"). The per-field grid and the match mode then
+ * fold under a "More filters" disclosure. `headerSlot` places extra controls
+ * (the Hub's program picker) in the header strip.
+ *
  * WCAG: Uses a single LiveRegion for all dynamic status announcements
  * instead of per-field aria-live regions to avoid chaotic screen reader output.
  */
 
-import { AtSign, Building2, Loader2, Phone, Search, User, UserSquare, X } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import {
+  AtSign,
+  Building2,
+  ChevronDown,
+  Loader2,
+  Phone,
+  Search,
+  User,
+  UserSquare,
+  X,
+} from "lucide-react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 
 import { LiveRegion } from "../../../a11y/live-region.js";
 import { cn } from "../../../lib/utils.js";
@@ -47,6 +62,14 @@ export interface CustomerSearchBarProps {
   isDebouncing?: boolean;
   /** Whether the user has typed anything at all */
   hasInput?: boolean;
+  /** Single-box mode: the text in the one search box (controlled). */
+  query?: string;
+  /** Single-box mode: called when the one search box changes. */
+  onQueryChange?: (value: string) => void;
+  /** Extra controls shown in the header strip, before the status, e.g. a program picker. */
+  headerSlot?: ReactNode;
+  /** Single-box mode: whether "More filters" starts open (uncontrolled). */
+  defaultFiltersOpen?: boolean;
   className?: string;
 }
 
@@ -125,7 +148,8 @@ function buildStatusMessage(
   value: CustomerSearchFilters,
   isDebouncing: boolean,
   hasActiveCriteria: boolean,
-  hasInput: boolean
+  hasInput: boolean,
+  query: string | undefined
 ): string {
   if (isDebouncing) return "Searching...";
 
@@ -133,6 +157,10 @@ function buildStatusMessage(
     const len = value[f.key].trim().length;
     return len > 0 && len < CUSTOMER_SEARCH_MIN_CHARS;
   }).map((f) => f.label);
+  const queryLength = query?.trim().length ?? 0;
+  if (queryLength > 0 && queryLength < CUSTOMER_SEARCH_MIN_CHARS) {
+    fieldsWithPartialInput.unshift("Search");
+  }
 
   if (fieldsWithPartialInput.length > 0) {
     return `${fieldsWithPartialInput.join(", ")}: enter at least ${CUSTOMER_SEARCH_MIN_CHARS} characters to search.`;
@@ -156,11 +184,47 @@ export function CustomerSearchBar({
   hasActiveCriteria,
   isDebouncing = false,
   hasInput = false,
+  query,
+  onQueryChange,
+  headerSlot,
+  defaultFiltersOpen = false,
   className,
 }: CustomerSearchBarProps): ReactNode {
+  const singleBox = onQueryChange !== undefined;
+  const [filtersOpen, setFiltersOpen] = useState(defaultFiltersOpen);
+  const filtersPanelId = useId();
+  const showFields = !singleBox || filtersOpen;
+  const boxSearching = singleBox && (query?.trim().length ?? 0) >= CUSTOMER_SEARCH_MIN_CHARS;
   const statusMessage = useMemo(
-    () => buildStatusMessage(value, isDebouncing, hasActiveCriteria, hasInput),
-    [value, isDebouncing, hasActiveCriteria, hasInput]
+    () => buildStatusMessage(value, isDebouncing, hasActiveCriteria, hasInput, query),
+    [value, isDebouncing, hasActiveCriteria, hasInput, query]
+  );
+
+  const matchModeControl = (
+    <div className="flex items-center gap-1.5">
+      <Label
+        htmlFor="customer-search-matchMode"
+        className="text-chrome-muted-foreground text-xs font-medium"
+      >
+        Match
+      </Label>
+      <Select value={value.matchMode} onValueChange={(v) => onChange("matchMode", v)}>
+        <SelectTrigger
+          id="customer-search-matchMode"
+          aria-label="Match mode"
+          className="h-11 w-auto min-w-[110px] px-2 text-xs"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {MATCH_MODE_OPTIONS.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value}>
+              {opt.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 
   return (
@@ -186,38 +250,10 @@ export function CustomerSearchBar({
             Searching
           </span>
         )}
-        {hasActiveCriteria && !isDebouncing && (
-          <span className="text-success-dark inline-flex items-center gap-1.5 text-xs">
-            <span aria-hidden="true" className="bg-success h-1.5 w-1.5 rounded-full" />
-            Live results
-          </span>
-        )}
 
-        <div className="ml-auto flex items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <Label
-              htmlFor="customer-search-matchMode"
-              className="text-chrome-muted-foreground text-xs font-medium"
-            >
-              Match
-            </Label>
-            <Select value={value.matchMode} onValueChange={(v) => onChange("matchMode", v)}>
-              <SelectTrigger
-                id="customer-search-matchMode"
-                aria-label="Match mode"
-                className="h-11 w-auto min-w-[110px] px-2 text-xs"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MATCH_MODE_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {headerSlot}
+          {!singleBox && matchModeControl}
           {hasInput && (
             <Button
               type="button"
@@ -234,41 +270,104 @@ export function CustomerSearchBar({
         </div>
       </div>
 
-      {/* Field grid */}
       <div className="p-4">
-        <div className="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2 lg:grid-cols-5">
-          {SEARCH_FIELDS.map((field) => {
-            const FieldIcon = field.Icon;
-            const fieldId = `customer-search-${field.key}`;
-            return (
-              <div key={field.key} className="space-y-1">
-                <Label htmlFor={fieldId} className="text-muted-foreground text-xs font-medium">
-                  {field.label}
-                </Label>
-                <div className="relative">
-                  <FieldIcon
-                    aria-hidden="true"
-                    className="text-muted-foreground/60 pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
-                  />
-                  <Input
-                    id={fieldId}
-                    type={field.type}
-                    placeholder={field.placeholder}
-                    value={value[field.key]}
-                    onChange={(e) => onChange(field.key, e.target.value)}
-                    autoComplete={field.autoComplete}
-                    className="h-9 pl-9"
-                  />
-                </div>
-                <CharHint value={value[field.key]} />
+        {singleBox && (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1 space-y-1">
+              <Label
+                htmlFor="customer-search-query"
+                className="text-muted-foreground text-xs font-medium"
+              >
+                Name, email or phone
+              </Label>
+              <div className="relative">
+                <Search
+                  aria-hidden="true"
+                  className="text-muted-foreground/60 pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+                />
+                <Input
+                  id="customer-search-query"
+                  type="search"
+                  placeholder="e.g. Sarah Chen, sarah@example.com, 555-0123"
+                  value={query ?? ""}
+                  onChange={(e) => onQueryChange(e.target.value)}
+                  autoComplete="off"
+                  className="h-11 pl-9"
+                />
               </div>
-            );
-          })}
+              <CharHint value={query ?? ""} />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setFiltersOpen((open) => !open)}
+              aria-expanded={filtersOpen}
+              aria-controls={filtersPanelId}
+              className="h-11"
+            >
+              More filters
+              <ChevronDown
+                aria-hidden="true"
+                className={cn(
+                  "ml-1.5 h-4 w-4 transition-transform motion-reduce:transition-none",
+                  filtersOpen && "rotate-180"
+                )}
+              />
+            </Button>
+          </div>
+        )}
+
+        {/* Field grid */}
+        <div
+          id={filtersPanelId}
+          hidden={!showFields}
+          className={cn(singleBox && "border-border mt-4 border-t pt-4")}
+        >
+          {singleBox && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-muted-foreground text-xs">
+                {boxSearching
+                  ? "These fields apply once the search box is empty."
+                  : "Search by one or more fields."}
+              </p>
+              {matchModeControl}
+            </div>
+          )}
+          <div className="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2 lg:grid-cols-5">
+            {SEARCH_FIELDS.map((field) => {
+              const FieldIcon = field.Icon;
+              const fieldId = `customer-search-${field.key}`;
+              return (
+                <div key={field.key} className="space-y-1">
+                  <Label htmlFor={fieldId} className="text-muted-foreground text-xs font-medium">
+                    {field.label}
+                  </Label>
+                  <div className="relative">
+                    <FieldIcon
+                      aria-hidden="true"
+                      className="text-muted-foreground/60 pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
+                    />
+                    <Input
+                      id={fieldId}
+                      type={field.type}
+                      placeholder={field.placeholder}
+                      value={value[field.key]}
+                      onChange={(e) => onChange(field.key, e.target.value)}
+                      autoComplete={field.autoComplete}
+                      className="h-9 pl-9"
+                    />
+                  </div>
+                  <CharHint value={value[field.key]} />
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {!hasActiveCriteria && hasInput && (
           <p className="text-muted-foreground mt-3 text-xs" aria-hidden="true">
-            Enter at least {CUSTOMER_SEARCH_MIN_CHARS} characters in any field to search.
+            Enter at least {CUSTOMER_SEARCH_MIN_CHARS} characters{" "}
+            {singleBox ? "to search" : "in any field to search"}.
           </p>
         )}
       </div>

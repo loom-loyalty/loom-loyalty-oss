@@ -132,6 +132,7 @@ export * from "./metadata-hierarchies/index.js";
 export { formatTargetConfig, getTargetColumnsExtended } from "./targets/target-columns.js";
 export { TargetDetail, type TargetDetailProps } from "./targets/target-detail.js";
 export { TargetFormSheet } from "./targets/target-form-sheet.js";
+export { nearGoalBlocksUpdate, nearGoalRemoved } from "./targets/near-goal-fields.js";
 export { TargetSkeleton } from "./targets/target-skeleton.js";
 export {
   GROWTH_ALGORITHM_OPTIONS,

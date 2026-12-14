@@ -210,6 +210,30 @@ export const GROWTH_ALGORITHM_OPTIONS = [
   { value: "MIN_LAST_CYCLE", label: "Minimum of Last Cycle" },
 ] as const;
 
+/** How a counter target decides a member is close to its goal (`nearGoalType`). */
+export type NearGoalType = "AMOUNT_REMAINING" | "PERCENT_REACHED";
+
+/** Near-goal options; the empty value means no nudge. */
+export const NEAR_GOAL_TYPE_OPTIONS = [
+  { value: "", label: "Don't nudge" },
+  { value: "AMOUNT_REMAINING", label: "Amount left to reach the goal" },
+  { value: "PERCENT_REACHED", label: "Percent of the goal reached" },
+] as const;
+
+/** A counter target's near-goal setting as the form holds it: no type means no nudge. */
+export interface NearGoalSetting {
+  type: NearGoalType | "";
+  value?: number;
+}
+
+export interface NearGoalFieldsProps {
+  value: NearGoalSetting;
+  onChange: (value: NearGoalSetting) => void;
+  /** The cycle goal, so the hint can show what the setting means. */
+  targetValue?: number;
+  disabled?: boolean;
+}
+
 /**
  * A counter target's cycle window (`cycleDurationPeriod`). Same runtime shape as
  * the shared DurationPeriodValue, where `durationPeriodType` may be missing on old records.

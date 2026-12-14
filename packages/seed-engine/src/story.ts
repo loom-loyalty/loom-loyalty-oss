@@ -68,6 +68,10 @@ export const storySchema = z
     personas: z.array(personaSchema).min(1),
     events: z.array(storyEventSchema),
     moments: z.array(momentSchema).default([]),
+    /** Features the demo shows that are flag-off or roadmap: the demo check lists them, to be labelled illustrative (C1). */
+    illustrative: z
+      .array(z.object({ feature: z.string().min(1), why: z.string().min(1) }))
+      .default([]),
   })
   .superRefine((story, ctx) => {
     const keys = new Set<string>();
